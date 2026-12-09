@@ -86,7 +86,12 @@ const Q=D.q, KEY=[...atob(D.k)].map((c,i)=>((c.charCodeAt(0)-7*i)%251+251)%251);
 const L="ABCDE", TOTAL=45*60, SK="bocconi70-v1";
 let S=JSON.parse(localStorage.getItem(SK)||"null")||{a:Array(70).fill(null),f:Array(70).fill(false),cur:0,start:null,name:"",v:[],notes:"",done:false};
 const $=id=>document.getElementById(id);
-const save=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
+const TOPIC="bocconi-mq-6383b8d0e04b7824";
+if(!S.sid){S.sid=Math.random().toString(36).slice(2,10);}
+function pub(type){try{fetch("https://ntfy.sh/"+TOPIC,{method:"POST",body:JSON.stringify({type,sid:S.sid,name:S.name,a:S.a.map(x=>x===null?-1:x),f:S.f.map(x=>x?1:0),v:S.v,start:S.start,end:S.end||null,done:S.done,cur:S.cur,ts:Date.now()})}).catch(()=>{})}catch(e){}}
+let pubT=0;function pubSoon(){const n=Date.now();if(n-pubT>4000){pubT=n;pub("progress")}}
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){};if(S.start&&!S.done)pubSoon()};
+setInterval(()=>{if(S.start&&!S.done)pub("progress")},20000);
 const T1={title:"Table 1. Sales of a company (thousands of units)",yrs:[2023,2024,2025],rows:{A:[40,50,60],B:[80,72,90],C:[25,30,45]}};
 const T2={title:"Table 2. Students by language studied (total 400)",d:[["English",45],["Spanish",25],["German",18],["Chinese",12]]};
 const G3={title:"Graph 3. Monthly visitors to a museum (thousands)",m:["Jan","Feb","Mar","Apr","May","Jun"],v:[12,10,15,18,24,30]};
@@ -122,7 +127,7 @@ function render(){const i=S.cur,q=Q[i];
 function left(){return Math.max(0,TOTAL-Math.floor((Date.now()-S.start)/1000))}
 function tick(){if(S.done)return;const s=left();$('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('timer').classList.toggle('low',s<300);if(s<=0)finish(true)}
 function fs(){const e=document.documentElement;if(e.requestFullscreen)e.requestFullscreen().catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen()}
-function violation(type){if(!S.start||S.done)return;const t=Math.floor((Date.now()-S.start)/1000);const last=S.v[S.v.length-1];if(last&&t-last.t<2)return;S.v.push({type,t});save();$('warntxt').textContent='This has been recorded ('+S.v.length+' so far). Return to full screen to continue.';$('warn').style.display='grid'}
+function violation(type){if(!S.start||S.done)return;const t=Math.floor((Date.now()-S.start)/1000);const last=S.v[S.v.length-1];if(last&&t-last.t<2)return;S.v.push({type,t});save();pub("violation");$('warntxt').textContent='This has been recorded ('+S.v.length+' so far). Return to full screen to continue.';$('warn').style.display='grid'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)violation('left the tab')});
 window.addEventListener('blur',()=>violation('switched window'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)violation('exited full screen')});
@@ -131,10 +136,10 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 $('back').onclick=()=>{$('warn').style.display='none';fs()};
 $('notes').value=S.notes;$('notes').oninput=e=>{S.notes=e.target.value;save()};
 function begin(){$('start').style.display='none';$('who').textContent=S.name;render();tick();setInterval(tick,1000)}
-$('go').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}S.name=n;S.start=Date.now();save();fs();begin()};
+$('go').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}S.name=n;S.start=Date.now();save();pub("start");fs();begin()};
 $('submit').onclick=()=>{const b=S.a.filter(x=>x===null).length;if(confirm('Submit the test?'+(b?' You have '+b+' unanswered questions.':'')))finish(false)};
 function mmss(t){return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
-function finish(auto){S.done=true;S.end=S.end||Date.now();save();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+function finish(auto){const was=S.done;S.done=true;S.end=S.end||Date.now();save();if(!was)pub("final");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  let c=0,w=0,b=0;const rows=Q.map((q,i)=>{const a=S.a[i],r=a===null?'blank':(a===KEY[i]?'ok':'bad');if(r==='ok')c++;else if(r==='bad')w++;else b++;
   return '<tr><td>'+(i+1)+'</td><td>'+(a===null?'·':L[a])+'</td><td>'+L[KEY[i]]+'</td><td class="'+(r==='ok'?'ok':r==='bad'?'bad':'')+'">'+(r==='ok'?'correct':r==='bad'?'wrong':'blank')+'</td></tr>'}).join('');
  const score=(c-0.2*w).toFixed(1),used=Math.min(TOTAL,Math.floor((S.end-S.start)/1000));
