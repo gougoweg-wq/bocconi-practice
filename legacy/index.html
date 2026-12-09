@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bocconi Practice Test</title>
+<style>
+:root{--navy:#0b2a4a;--ink:#1c2430;--mute:#5d6878;--line:#d5dbe3;--bg:#f4f6f9;--sel:#e6eef8;--ok:#1d7a46;--bad:#b3261e;--flag:#c47f00}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-user-select:none;user-select:none}
+header{height:56px;background:var(--navy);color:#fff;display:flex;align-items:center;padding:0 24px;gap:24px}
+header .brand{font-weight:600;letter-spacing:.02em}
+header .sp{flex:1}
+#timer{font:600 20px/1 ui-monospace,Menlo,monospace;background:#fff;color:var(--navy);padding:8px 12px;border-radius:4px;min-width:96px;text-align:center}
+#timer.low{color:var(--bad)}
+.wrap{display:grid;grid-template-columns:1fr 340px;gap:20px;padding:20px 24px;height:calc(100% - 56px)}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px}
+#qpane{padding:28px 32px;overflow:auto;display:flex;flex-direction:column}
+.qnum{color:var(--mute);font-size:14px;margin-bottom:6px}
+.qtext{font-size:19px;margin:0 0 18px}
+.fig{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:4px;background:#fbfcfd}
+.fig h4{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.fig table{border-collapse:collapse;font-size:14px}
+.fig td,.fig th{border:1px solid var(--line);padding:4px 10px;text-align:center}
+.figrow{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.opt{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:4px;padding:11px 14px;margin-bottom:8px;cursor:pointer}
+.opt:hover{background:#f7f9fc}
+.opt.on{border-color:var(--navy);background:var(--sel)}
+.opt .l{width:28px;height:28px;border:1.5px solid var(--navy);border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;color:var(--navy);flex:none}
+.opt.on .l{background:var(--navy);color:#fff}
+.bar{display:flex;gap:10px;margin-top:auto;padding-top:20px;align-items:center}
+button{font:inherit;border:1px solid var(--navy);background:#fff;color:var(--navy);padding:9px 18px;border-radius:4px;cursor:pointer}
+button.pri{background:var(--navy);color:#fff}
+button.ghost{border-color:var(--line);color:var(--mute)}
+button.flagon{border-color:var(--flag);color:var(--flag)}
+#side{display:flex;flex-direction:column;gap:20px;min-height:0}
+#nav{padding:16px}
+#nav h3,#notesbox h3{margin:0 0 10px;font-size:14px;color:var(--mute);font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#grid button{padding:0;height:26px;font-size:12px;border-color:var(--line);color:var(--ink)}
+#grid button.ans{background:var(--navy);color:#fff;border-color:var(--navy)}
+#grid button.cur{outline:2px solid var(--flag);outline-offset:1px}
+#grid button.fl{box-shadow:inset 0 -4px 0 var(--flag)}
+.legend{font-size:12px;color:var(--mute);margin-top:8px}
+#notesbox{padding:16px;flex:1;display:flex;flex-direction:column;min-height:160px}
+#notes{flex:1;width:100%;resize:none;border:1px solid var(--line);border-radius:4px;padding:10px;font:15px/1.5 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+.screen{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:10;overflow:auto}
+.panel{background:#fff;border:1px solid var(--line);border-radius:6px;padding:36px 40px;max-width:640px;width:92%}
+.panel h1{margin:0 0 4px;color:var(--navy);font-size:26px}
+.panel ul{padding-left:20px;color:var(--ink)}
+.panel input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:4px;width:100%;margin:8px 0 18px;-webkit-user-select:text;user-select:text}
+#warn{position:fixed;inset:0;background:rgba(11,42,74,.92);color:#fff;display:none;place-items:center;z-index:20;text-align:center}
+#warn .box{max-width:520px}
+#warn button{background:#fff;color:var(--navy);margin-top:16px}
+.res td,.res th{padding:4px 8px;border-bottom:1px solid var(--line);font-size:14px;text-align:left}
+.res{border-collapse:collapse;width:100%}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.big{font-size:40px;font-weight:700;color:var(--navy)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style></head><body>
+<div id="start" class="screen"><div class="panel">
+<h1>Bocconi Practice Test</h1><div style="color:var(--mute)">70 questions · 45 minutes</div>
+<ul>
+<li>Each question has one correct answer. Correct +1, wrong −0.2, blank 0. Guess only if you can rule out options.</li>
+<li>No calculator. Use the notes panel on the right or paper.</li>
+<li>The test runs in full screen. Leaving the window or full screen is recorded and shown in your report.</li>
+<li>You can move between questions and flag them for review. The test ends automatically when time is up.</li>
+</ul>
+<label>Your name<input id="name" placeholder="First and last name"></label>
+<button class="pri" id="go">Start the test</button>
+</div></div>
+
+<div id="warn"><div class="box"><h2>You left the test window</h2><p id="warntxt">This has been recorded. Return to full screen to continue.</p><button id="back">Return to the test</button></div></div>
+
+<header><span class="brand">Bocconi Practice Test</span><span id="who"></span><span class="sp"></span><span id="prog"></span><span id="timer">45:00</span></header>
+<div class="wrap">
+<section class="card" id="qpane"></section>
+<aside id="side">
+<div class="card" id="nav"><h3>Questions</h3><div id="grid"></div><div class="legend">Dark: answered · orange line: flagged</div>
+<div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="pri" id="submit">Submit test</button></div></div>
+<div class="card" id="notesbox"><h3>Notes</h3><textarea id="notes" placeholder="Scratch work…"></textarea></div>
+</aside></div>
+
+<div id="done" class="screen" style="display:none"><div class="panel" id="report"></div></div>
+
+<script>
+const D={"q": [{"t": "If 3x − 7 = 2x + 5, then 2x equals:", "o": ["12", "-4", "6", "24", "4"], "g": null}, {"t": "A shirt costs €40 after a 20% discount. What was the original price?", "o": ["€48", "€32", "€50", "€60", "€45"], "g": null}, {"t": "A bag has 5 red and 3 blue balls. Two balls are drawn without replacement. Probability both are red?", "o": ["5/14", "25/64", "5/8", "15/56", "3/14"], "g": null}, {"t": "The solutions of x² − 5x + 6 < 0 are:", "o": ["x < 2 or x > 3", "x < −3 or x > −2", "−3 < x < −2", "2 < x < 3", "x > 3"], "g": null}, {"t": "log₂ 32 − log₃ 9 equals:", "o": ["7", "3", "5", "2", "23"], "g": null}, {"t": "The line through (1, 2) and (3, 8) has slope:", "o": ["2", "1/3", "4", "6", "3"], "g": null}, {"t": "An arithmetic sequence has a₁ = 4 and a₅ = 20. What is a₁₀?", "o": ["44", "36", "50", "40", "24"], "g": null}, {"t": "The average of 5 numbers is 12. One number is removed and the average becomes 10. Which number was removed?", "o": ["2", "10", "22", "18", "20"], "g": null}, {"t": "How many different 3-letter arrangements can be made from the letters of the word LIMES (no repetition)?", "o": ["10", "60", "125", "20", "120"], "g": null}, {"t": "If 2^(x+1) = 32, then x equals:", "o": ["5", "3", "16", "6", "4"], "g": null}, {"t": "By what percentage did sales of product A grow from 2023 to 2025?", "o": ["20%", "25%", "50%", "60%", "33%"], "g": "Table 1"}, {"t": "In 2024, what share of total sales was product B? (nearest %)", "o": ["47%", "50%", "40%", "72%", "45%"], "g": "Table 1"}, {"t": "Which product had the largest percentage increase from 2024 to 2025?", "o": ["A", "B", "A and B equally", "All equal", "C"], "g": "Table 1"}, {"t": "Total sales in 2025 were how many thousand units more than in 2023?", "o": ["45", "55", "40", "195", "50"], "g": "Table 1"}, {"t": "Product B fell from 2023 to 2024 by:", "o": ["8%", "12%", "11%", "10%", "9%"], "g": "Table 1"}, {"t": "If f(x) = 2x² − 3, then f(−2) equals:", "o": ["5", "-11", "11", "-5", "13"], "g": null}, {"t": "A circle has equation (x − 2)² + (y + 1)² = 25. Its centre and radius are:", "o": ["(−2, 1), r = 5", "(2, −1), r = 25", "(−2, 1), r = 25", "(2, 1), r = 5", "(2, −1), r = 5"], "g": null}, {"t": "The distance between the points (−1, 3) and (5, −5) is:", "o": ["8", "10", "14", "6", "√28"], "g": null}, {"t": "Which number is the largest?", "o": ["2^10", "10^3", "3^6", "5^4", "7^3"], "g": null}, {"t": "A price rises by 10% and then falls by 10%. The final price compared with the original is:", "o": ["the same", "1% higher", "2% lower", "10% lower", "1% lower"], "g": null}, {"t": "Which of these numbers is NOT prime?", "o": ["97", "91", "89", "83", "79"], "g": null}, {"t": "If a/b = 3/4 and b/c = 2/5, then a/c equals:", "o": ["2/5", "3/10", "15/8", "5/6", "8/15"], "g": null}, {"t": "The solution set of |2x − 1| ≤ 5 is:", "o": ["−3 ≤ x ≤ 2", "x ≤ −2 or x ≥ 3", "−2 ≤ x ≤ 3", "−2 ≤ x ≤ 2", "0 ≤ x ≤ 3"], "g": null}, {"t": "A train travels 150 km in 1 h 15 min. Its average speed is:", "o": ["125 km/h", "112.5 km/h", "120 km/h", "130 km/h", "100 km/h"], "g": null}, {"t": "The vertex of the parabola y = x² − 6x + 5 is:", "o": ["(−3, −4)", "(3, 4)", "(6, 5)", "(3, −4)", "(3, 5)"], "g": null}, {"t": "How many ways can a committee of 3 be chosen from 7 people?", "o": ["210", "35", "21", "343", "42"], "g": null}, {"t": "The equation of the line perpendicular to y = 2x + 1 passing through (0, 3) is:", "o": ["y = 2x + 3", "y = −2x + 3", "y = −x/2 + 3", "y = x/2 + 3", "y = −x/2 − 3"], "g": null}, {"t": "If 5 workers build a wall in 12 days, how many days do 6 workers need (same speed)?", "o": ["14.4", "11", "10", "13", "8"], "g": null}, {"t": "The median of 3, 9, 4, 12, 7, 5 is:", "o": ["7", "5.5", "6", "6.5", "4"], "g": null}, {"t": "log₁₀ 0.001 equals:", "o": ["3", "-2", "-3", "1/3", "-4"], "g": null}, {"t": "How many students study Spanish?", "o": ["25", "100", "125", "90", "75"], "g": "Table 2"}, {"t": "How many more students study English than German?", "o": ["27", "72", "180", "90", "108"], "g": "Table 2"}, {"t": "On a pie chart, what angle would the Chinese sector have?", "o": ["12°", "48°", "36°", "43.2°", "45.2°"], "g": "Table 2"}, {"t": "Next year Chinese students increase by 25% and total stays 400. New Chinese share:", "o": ["37%", "15%", "12.25%", "14%", "17%"], "g": "Table 2"}, {"t": "The ratio of German to Spanish students is:", "o": ["18 : 25", "25 : 18", "3 : 4", "2 : 3", "9 : 10"], "g": "Table 2"}, {"t": "A sum of €1000 is invested at 10% compound interest per year. Value after 2 years:", "o": ["€1200", "€1100", "€1220", "€1021", "€1210"], "g": null}, {"t": "The sum of the interior angles of a hexagon is:", "o": ["540°", "1080°", "360°", "720°", "900°"], "g": null}, {"t": "Two dice are rolled. Probability that the sum is 7:", "o": ["7/36", "1/12", "5/36", "1/7", "1/6"], "g": null}, {"t": "If x + 1/x = 4, then x² + 1/x² equals:", "o": ["16", "14", "18", "12", "15"], "g": null}, {"t": "Which point lies on the circle x² + y² = 25?", "o": ["(3, 3)", "(5, 5)", "(2, 4)", "(−3, 4)", "(4, 4)"], "g": null}, {"t": "The geometric sequence 3, 6, 12, … The 8th term is:", "o": ["768", "192", "24", "384", "256"], "g": null}, {"t": "2^30 / 4^14 equals:", "o": ["2", "8", "1/4", "4", "16"], "g": null}, {"t": "A rectangle's length is increased by 20% and width decreased by 20%. Its area:", "o": ["stays the same", "increases by 4%", "decreases by 2%", "decreases by 20%", "decreases by 4%"], "g": null}, {"t": "The domain of f(x) = ln(4 − x²) is:", "o": ["x > 2", "x < −2 or x > 2", "−4 < x < 4", "−2 < x < 2", "x ≤ 2"], "g": null}, {"t": "Solve: 9^x = 27. x =", "o": ["2/3", "3", "3/2", "2", "1/3"], "g": null}, {"t": "Between which two consecutive months was the percentage increase largest?", "o": ["Mar–Apr", "Feb–Mar", "Apr–May", "May–Jun", "Jan–Feb"], "g": "Graph 3"}, {"t": "Average monthly visitors from January to June (thousands, to 1 d.p.):", "o": ["18.2", "18", "17.5", "19", "21"], "g": "Graph 3"}, {"t": "June visitors are what percentage of January visitors?", "o": ["150%", "40%", "250%", "180%", "300%"], "g": "Graph 3"}, {"t": "Tickets cost €8 each. Revenue in May (in €):", "o": ["€19 200", "€240 000", "€1 920 000", "€184 000", "€192 000"], "g": "Graph 3"}, {"t": "If visitors grow from June to July by the same percentage as from May to June, July visitors (thousands):", "o": ["36", "35", "40", "37.5", "34.5"], "g": "Graph 3"}, {"t": "All lawyers are graduates. Some graduates are musicians. Which statement must be true?", "o": ["Some lawyers are musicians", "All musicians are graduates", "None of the other statements must be true", "Some musicians are lawyers", "No lawyer is a musician"], "g": null}, {"t": "If it rains, the match is cancelled. The match was not cancelled. Therefore:", "o": ["It rained", "The match was played indoors", "It may have rained", "Nothing can be concluded", "It did not rain"], "g": null}, {"t": "Next number: 2, 6, 12, 20, 30, …", "o": ["40", "42", "36", "44", "48"], "g": null}, {"t": "Next number: 1, 1, 2, 3, 5, 8, 13, …", "o": ["21", "18", "20", "26", "24"], "g": null}, {"t": "Anna is older than Ben. Carl is younger than Ben. Dina is older than Anna. Who is the second oldest?", "o": ["Ben", "Anna", "Carl", "Dina", "Cannot be determined"], "g": null}, {"t": "A clock shows 3:00. The angle between the hands at 3:30 is:", "o": ["90°", "75°", "60°", "80°", "105°"], "g": null}, {"t": "Statement: 'Every student who passed the exam attended the course.' Which statement contradicts it?", "o": ["Paolo passed the exam but did not attend the course", "Paolo attended the course but failed", "Paolo did not attend and failed", "All who attended passed", "Paolo attended and passed"], "g": null}, {"t": "In a group of 30 students, 18 study French, 15 study German and 5 study neither. How many study both?", "o": ["8", "3", "5", "10", "7"], "g": null}, {"t": "A code uses 2 letters (A–Z) followed by 1 digit. How many codes are possible?", "o": ["6760", "6500", "3380", "676", "520"], "g": null}, {"t": "A says: 'B is lying.' B says: 'C is lying.' C says: 'A and B are both lying.' Who is telling the truth?", "o": ["Only A", "Only C", "Only B", "A and C", "Nobody"], "g": null}, {"t": "The function f(x) = (x − 1)/(x + 2) has a vertical asymptote at:", "o": ["x = 1", "x = 2", "y = 1", "x = −1", "x = −2"], "g": null}, {"t": "If sin x = 3/5 and x is acute, then tan x equals:", "o": ["3/4", "4/3", "4/5", "3/5", "5/3"], "g": null}, {"t": "The straight line 2x + 3y = 12 meets the axes at A and B. The area of triangle OAB is:", "o": ["24", "6", "12", "36", "18"], "g": null}, {"t": "Solve 3^(2x) − 4·3^x + 3 = 0. The sum of the solutions is:", "o": ["4", "3", "0", "1", "2"], "g": null}, {"t": "The probability of at least one head in 3 tosses of a fair coin is:", "o": ["7/8", "3/8", "1/2", "1/8", "3/4"], "g": null}, {"t": "A car loses 20% of its value each year. After 2 years a €20 000 car is worth:", "o": ["€12 800", "€12 000", "€16 000", "€14 400", "€13 600"], "g": null}, {"t": "The standard deviation of 4, 4, 4, 4 is:", "o": ["0", "4", "1", "2", "16"], "g": null}, {"t": "For which k does x² + kx + 9 = 0 have exactly one real solution (k > 0)?", "o": ["3", "9", "18", "6", "4.5"], "g": null}, {"t": "The intersection of y = x² and y = x + 2 has x-coordinates:", "o": ["1 and −2", "−1 and 2", "0 and 2", "−2 and 2", "1 and 2"], "g": null}, {"t": "A shop sells 3 pens for €2. How much do 18 pens cost?", "o": ["€9", "€6", "€12", "€36", "€15"], "g": null}], "k": "AwkOGB0nLTU5Q0hNWF9laXR4fomNlJyjq7C4v8bN093j6O75BAwQGSAnLzU7QUdQWV9lbnJ4gIeNlJukrbC5wcXM093i6g=="};
+const Q=D.q, KEY=[...atob(D.k)].map((c,i)=>((c.charCodeAt(0)-7*i)%251+251)%251);
+const L="ABCDE", TOTAL=45*60, SK="bocconi70-v1";
+let S=JSON.parse(localStorage.getItem(SK)||"null")||{a:Array(70).fill(null),f:Array(70).fill(false),cur:0,start:null,name:"",v:[],notes:"",done:false};
+const $=id=>document.getElementById(id);
+const TOPIC="bocconi-mq-6383b8d0e04b7824";
+if(!S.sid){S.sid=Math.random().toString(36).slice(2,10);}
+function pub(type){try{fetch("https://ntfy.sh/"+TOPIC,{method:"POST",body:JSON.stringify({type,sid:S.sid,name:S.name,a:S.a.map(x=>x===null?-1:x),f:S.f.map(x=>x?1:0),v:S.v,start:S.start,end:S.end||null,done:S.done,cur:S.cur,ts:Date.now()})}).catch(()=>{})}catch(e){}}
+let pubT=0;function pubSoon(){const n=Date.now();if(n-pubT>4000){pubT=n;pub("progress")}}
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){};if(S.start&&!S.done)pubSoon()};
+setInterval(()=>{if(S.start&&!S.done)pub("progress")},20000);
+const T1={title:"Table 1. Sales of a company (thousands of units)",yrs:[2023,2024,2025],rows:{A:[40,50,60],B:[80,72,90],C:[25,30,45]}};
+const T2={title:"Table 2. Students by language studied (total 400)",d:[["English",45],["Spanish",25],["German",18],["Chinese",12]]};
+const G3={title:"Graph 3. Monthly visitors to a museum (thousands)",m:["Jan","Feb","Mar","Apr","May","Jun"],v:[12,10,15,18,24,30]};
+function fig(g){
+ if(g==="Table 1"){let t='<table><tr><th>Product</th>'+T1.yrs.map(y=>'<th>'+y+'</th>').join('')+'</tr>'+Object.entries(T1.rows).map(([k,v])=>'<tr><td>'+k+'</td>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+  const W=360,H=200,cols=["#0b2a4a","#6f8fb3","#c9a227"];let s='<svg width="'+W+'" height="'+H+'" font-size="11" font-family="Arial">';
+  for(let y=0;y<=100;y+=20){const yy=170-y*1.5;s+='<line x1="30" x2="350" y1="'+yy+'" y2="'+yy+'" stroke="#e3e8ee"/><text x="24" y="'+(yy+4)+'" text-anchor="end" fill="#5d6878">'+y+'</text>'}
+  T1.yrs.forEach((yr,i)=>{Object.values(T1.rows).forEach((v,j)=>{const x=45+i*105+j*28,h=v[i]*1.5;s+='<rect x="'+x+'" y="'+(170-h)+'" width="24" height="'+h+'" fill="'+cols[j]+'"/>'});s+='<text x="'+(45+i*105+38)+'" y="186" text-anchor="middle" fill="#1c2430">'+yr+'</text>'});
+  Object.keys(T1.rows).forEach((k,j)=>{s+='<rect x="'+(250+j*34)+'" y="4" width="10" height="10" fill="'+cols[j]+'"/><text x="'+(263+j*34)+'" y="13">'+k+'</text>'});
+  return '<div class="fig"><h4>'+T1.title+'</h4><div class="figrow">'+t+s+'</svg></div></div>'}
+ if(g==="Table 2"){let t='<table><tr><th>Language</th><th>Share</th></tr>'+T2.d.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'%</td></tr>').join('')+'</table>';
+  const cols=["#0b2a4a","#6f8fb3","#c9a227","#9fb3c8"];let a=-Math.PI/2,s='<svg width="220" height="170" font-size="11" font-family="Arial">';
+  T2.d.forEach((r,i)=>{const b=a+r[1]/100*2*Math.PI,x1=85+75*Math.cos(a),y1=85+75*Math.sin(a),x2=85+75*Math.cos(b),y2=85+75*Math.sin(b);s+='<path d="M85 85 L'+x1+' '+y1+' A75 75 0 '+(r[1]>50?1:0)+' 1 '+x2+' '+y2+'Z" fill="'+cols[i]+'" stroke="#fff"/>';a=b});
+  T2.d.forEach((r,i)=>{s+='<rect x="170" y="'+(30+i*22)+'" width="10" height="10" fill="'+cols[i]+'"/><text x="184" y="'+(39+i*22)+'">'+r[0].slice(0,3)+'</text>'});
+  return '<div class="fig"><h4>'+T2.title+'</h4><div class="figrow">'+t+s+'</svg></div></div>'}
+ if(g==="Graph 3"){let s='<svg width="420" height="210" font-size="11" font-family="Arial">';
+  for(let y=0;y<=35;y+=5){const yy=180-y*5;s+='<line x1="36" x2="410" y1="'+yy+'" y2="'+yy+'" stroke="#e3e8ee"/><text x="30" y="'+(yy+4)+'" text-anchor="end" fill="#5d6878">'+y+'</text>'}
+  const pts=G3.v.map((v,i)=>[60+i*68,180-v*5]);s+='<polyline fill="none" stroke="#0b2a4a" stroke-width="2" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>';
+  pts.forEach((p,i)=>{s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="#0b2a4a"/><text x="'+p[0]+'" y="'+(p[1]-8)+'" text-anchor="middle">'+G3.v[i]+'</text><text x="'+p[0]+'" y="198" text-anchor="middle">'+G3.m[i]+'</text>'});
+  return '<div class="fig"><h4>'+G3.title+'</h4>'+s+'</svg></div>'}
+ return ''}
+function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function render(){const i=S.cur,q=Q[i];
+ $('qpane').innerHTML='<div class="qnum">Question '+(i+1)+' of 70</div>'+fig(q.g)+'<p class="qtext">'+esc(q.t)+'</p>'+
+ q.o.map((o,k)=>'<div class="opt'+(S.a[i]===k?' on':'')+'" data-k="'+k+'"><span class="l">'+L[k]+'</span><span>'+esc(o)+'</span></div>').join('')+
+ '<div class="bar"><button id="prev"'+(i===0?' disabled':'')+'>Previous</button><button class="ghost" id="clr">Clear answer</button><button class="'+(S.f[i]?'flagon':'ghost')+'" id="flag">'+(S.f[i]?'Flagged':'Flag for review')+'</button><span style="flex:1"></span><button class="pri" id="next">'+(i===69?'Review':'Next')+'</button></div>';
+ document.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{S.a[i]=+el.dataset.k;save();render()});
+ $('prev').onclick=()=>{S.cur--;save();render()};$('next').onclick=()=>{if(i<69){S.cur++;save();render()}};
+ $('clr').onclick=()=>{S.a[i]=null;save();render()};$('flag').onclick=()=>{S.f[i]=!S.f[i];save();render()};
+ $('grid').innerHTML=Q.map((_,j)=>'<button class="'+(S.a[j]!==null?'ans ':'')+(S.f[j]?'fl ':'')+(j===i?'cur':'')+'" data-j="'+j+'">'+(j+1)+'</button>').join('');
+ document.querySelectorAll('#grid button').forEach(b=>b.onclick=()=>{S.cur=+b.dataset.j;save();render()});
+ $('prog').textContent=S.a.filter(x=>x!==null).length+' / 70 answered'}
+function left(){return Math.max(0,TOTAL-Math.floor((Date.now()-S.start)/1000))}
+function tick(){if(S.done)return;const s=left();$('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('timer').classList.toggle('low',s<300);if(s<=0)finish(true)}
+function fs(){const e=document.documentElement;if(e.requestFullscreen)e.requestFullscreen().catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen()}
+function violation(type){if(!S.start||S.done)return;const t=Math.floor((Date.now()-S.start)/1000);const last=S.v[S.v.length-1];if(last&&t-last.t<2)return;S.v.push({type,t});save();pub("violation");$('warntxt').textContent='This has been recorded ('+S.v.length+' so far). Return to full screen to continue.';$('warn').style.display='grid'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)violation('left the tab')});
+window.addEventListener('blur',()=>violation('switched window'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)violation('exited full screen')});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+['copy','cut'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.id!=='notes')e.preventDefault()}));
+$('back').onclick=()=>{$('warn').style.display='none';fs()};
+$('notes').value=S.notes;$('notes').oninput=e=>{S.notes=e.target.value;save()};
+function begin(){$('start').style.display='none';$('who').textContent=S.name;render();tick();setInterval(tick,1000)}
+$('go').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}S.name=n;S.start=Date.now();save();pub("start");fs();begin()};
+$('submit').onclick=()=>{const b=S.a.filter(x=>x===null).length;if(confirm('Submit the test?'+(b?' You have '+b+' unanswered questions.':'')))finish(false)};
+function mmss(t){return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function finish(auto){const was=S.done;S.done=true;S.end=S.end||Date.now();save();if(!was)pub("final");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ let c=0,w=0,b=0;const rows=Q.map((q,i)=>{const a=S.a[i],r=a===null?'blank':(a===KEY[i]?'ok':'bad');if(r==='ok')c++;else if(r==='bad')w++;else b++;
+  return '<tr><td>'+(i+1)+'</td><td>'+(a===null?'·':L[a])+'</td><td>'+L[KEY[i]]+'</td><td class="'+(r==='ok'?'ok':r==='bad'?'bad':'')+'">'+(r==='ok'?'correct':r==='bad'?'wrong':'blank')+'</td></tr>'}).join('');
+ const score=(c-0.2*w).toFixed(1),used=Math.min(TOTAL,Math.floor((S.end-S.start)/1000));
+ const sum=S.name+' · Bocconi practice 70 · score '+score+' (correct '+c+', wrong '+w+', blank '+b+') · time '+mmss(used)+' · leaving the test: '+S.v.length+(S.v.length?' ('+S.v.map(v=>v.type+' at '+mmss(v.t)).join('; ')+')':'')+' · answers: '+S.a.map((a,i)=>(i+1)+(a===null?'-':L[a])).join(' ');
+ $('report').innerHTML='<h1>Test finished'+(auto?' (time is up)':'')+'</h1><div style="color:var(--mute)">'+esc(S.name)+'</div><div class="big">'+score+' / 70</div><p>Correct '+c+' · Wrong '+w+' · Blank '+b+' · Time used '+mmss(used)+'</p><p><b>Left the test window:</b> '+S.v.length+' time(s)'+(S.v.length?'<br>'+S.v.map(v=>esc(v.type)+' at '+mmss(v.t)).join('<br>'):'')+'</p><p><button class="pri" id="cp">Copy result for the teacher</button></p><table class="res"><tr><th>#</th><th>Your answer</th><th>Correct</th><th></th></tr>'+rows+'</table>';
+ $('done').style.display='grid';$('cp').onclick=()=>{navigator.clipboard.writeText(sum).then(()=>{$('cp').textContent='Copied'})}}
+if(S.done)finish(false);else if(S.start){$('start').style.display='none';begin();$('warn').style.display='grid';$('warntxt').textContent='The page was reloaded. Return to full screen to continue.'}
+</script></body></html>
