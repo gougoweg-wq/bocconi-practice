@@ -136,5 +136,5 @@
     ctx.act('train', (b) => ctx.startTopic(b.dataset.topic));
   }
 
-  BP.cabinet = { load, analytics, attemptsTable, assignmentsHtml, studentRoute, penOf };
+  BP.cabinet = { bar100, load, analytics, attemptsTable, assignmentsHtml, studentRoute, penOf };
 })(window.BP);

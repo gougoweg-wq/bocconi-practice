@@ -83,7 +83,7 @@
     return topics ? '<optgroup label="' + esc(tx(BP.SECTIONS[sec], lang())) + '">' + topics + '</optgroup>' : '';
   }).join('');
   const ctx = {
-    esc, tx, store, t, num, bar, setPage, msgPage, fail, fmtDate, mmss, MODES: MODES_API, modeName, specName, topicName, topicOptions, itemsOf, call, soft, warnings, download,
+    esc, tx, store, t, num, bar, setPage, msgPage, fail, fmtDate, fmtDay, mmss, MODES: MODES_API, modeName, specName, topicName, topicOptions, itemsOf, call, soft, warnings, download,
     lang, ago: I.ago, get user() { return curUser; },
     act: (n, f) => { actions[n] = f; },
     onLeave: (f) => { const prev = teardown; teardown = () => { prev(); f(); }; },
@@ -457,22 +457,32 @@
     const diff = Math.abs(sc.raw - thr);
     const verdict = fixed ? '<div class="verd ' + (sc.raw >= thr ? 'ok' : 'bad') + '">' + t(sc.raw >= thr ? 'rv.above' : 'rv.below', { thr: num(thr), total, d: num(diff) }) + '</div>'
       : '<div class="verd">' + t('rv.accuracy', { p: Math.round(100 * sc.correct / total) }) + '</div>';
-    const viol = A.violations && A.violations.length ? '<details class="more small"><summary>' + t('rv.events', { n: A.violations.length }) + '</summary><p class="viol">' + A.violations.map((v) => mmss(v.t / 1000) + ' — ' + esc(v.type)).join('<br>') + '</p></details>' : '';
+    const tch = isTeacher(), hintsN = Object.keys(A.hints || {}).filter((k) => A.hints[k]).length, notesN = Object.keys(A.notes || {}).filter((k) => A.notes[k]).length;
+    const secSum = {}; items.forEach((it, i) => { if (A.times[i] > 0) { const x = secSum[it.section] || (secSum[it.section] = { s: 0, n: 0 }); x.s += A.times[i]; x.n++; } });
+    const secAvg = (it) => (secSum[it.section] ? secSum[it.section].s / secSum[it.section].n : 0);
+    const viol = !(A.violations && A.violations.length) ? (tch ? '<p class="note">' + t('rv.noEvents') + '</p>' : '')
+      : tch ? '<h3 class="sec">' + t('rv.events', { n: A.violations.length }) + '</h3><table class="t narrow"><tr><th class="n">#</th><th class="n">' + t('rv.sinceStart') + '</th><th>' + t('rv.clock') + '</th><th>' + t('rv.event') + '</th></tr>' +
+        A.violations.map((v, k) => '<tr><td class="n">' + (k + 1) + '</td><td class="n">' + mmss(v.t / 1000) + '</td><td>' + (v.at ? new Date(v.at).toLocaleTimeString(lang() === 'ru' ? 'ru-RU' : 'en-GB') : '') + '</td><td>' + esc(v.type) + '</td></tr>').join('') + '</table>'
+      : '<details class="more small"><summary>' + t('rv.events', { n: A.violations.length }) + '</summary><p class="viol">' + A.violations.map((v) => mmss(v.t / 1000) + ' — ' + esc(v.type)).join('<br>') + '</p></details>';
+    const scr = tch ? BP.stats.screenTimes(A) : null;
+    const teachBox = !tch ? '' : '<p class="mute">' + t('rv.teachLine', { h: hintsN, f: counts.flag, n: notesN }) + '</p>' + viol +
+      (scr ? '<h3 class="sec">' + t('rv.screens') + '</h3><table class="t narrow"><tr><th>' + t('rv.screen') + '</th><th>' + t('rv.questionsCol') + '</th><th class="n">' + t('cab.timeCol') + '</th></tr>' + scr.map((x) => '<tr><td>' + x.screen + '</td><td>' + x.from + '–' + x.to + '</td><td class="n">' + mmss(x.sec) + '</td></tr>').join('') + '</table>' : '');
 
     function draw() {
       const y = window.scrollY;
       const ix = items.map((_, i) => i).filter((i) => filter === 'all' || (filter === 'flag' ? A.flags[i] : kindOf(i) === filter));
       const f = (k, label) => '<button type="button" data-act="filter" data-f="' + k + '" class="' + (filter === k ? 'on' : '') + '">' + label + ' (' + counts[k] + ')</button>';
       $('#qs').innerHTML = '<div class="filters">' + f('all', t('rv.fAll')) + f('bad', t('rv.fWrong')) + f('blank', t('rv.fBlank')) + (counts.flag ? f('flag', t('rv.fFlag')) : '') + '</div><div class="rev">' +
-        (ix.length ? BP.ui.screen(items, ix, (i) => ({ sel: A.answers[i] === undefined ? null : A.answers[i], reveal: true, review: true, flagged: !!A.flags[i], note: A.notes[i], time: A.times[i] }), { lang: lang(), review: true, meta: true }) : '<p class="lead">' + t('rv.noneInFilter') + '</p>') + '</div>';
+        (ix.length ? BP.ui.screen(items, ix, (i) => ({ sel: A.answers[i] === undefined ? null : A.answers[i], reveal: true, review: true, flagged: !!A.flags[i], note: A.notes[i], time: A.times[i],
+          hint: tch && !!(A.hints || {})[i], secAvg: tch ? secAvg(items[i]) : 0, byTeacher: tch, openSol: tch ? (kindOf(i) === 'ok' ? 2 : 3) : false }), { lang: lang(), review: true, meta: true }) : '<p class="lead">' + t('rv.noneInFilter') + '</p>') + '</div>';
       window.scrollTo(0, y);
     }
     setPage('<main class="page"><p class="crumb"><a href="' + back + '">← ' + (isTeacher() && !mine ? t('nav.students') : t('nav.tests')) + '</a></p><h1>' + esc(specName(A.spec)) + '</h1><p class="lead">' + esc(A.userName) + ' · ' + fmtDate(A.startedAt) + (A.auto ? ' · ' + t('rv.auto') : '') +
       (mine ? ' · <a href="#/exam?' + esc(A.key) + '">' + t('rv.retake') + '</a>' : '') + '</p>' +
       '<section class="sum"><div class="big">' + num(sc.raw) + ' <small>/ ' + total + '</small></div><div>' + verdict + '<p class="mute">' + t('rv.counts', { c: sc.correct, w: sc.wrong, b: sc.blank, time: mmss(used) }) + '</p></div></section>' +
       '<div class="secs">' + secRows + '</div>' +
-      '<div class="pdfbar"><button type="button" class="pri" data-act="pdfFb">' + t('rv.pdf') + '</button><button type="button" data-act="pdfTest">' + t('rv.print') + '</button><span id="pdfmsg" role="status"></span></div>' + viol +
-      '<details class="more"><summary>' + t('rv.byTopic') + '</summary><table class="t"><tr><th>' + t('rv.topic') + '</th><th class="n">' + t('rv.correctOf') + '</th><th class="n">' + t('q.wrong') + '</th><th class="n">' + t('q.blank') + '</th><th class="n">' + t('rv.points') + '</th><th>' + t('rv.accuracyCol') + '</th></tr>' + topRows + '</table></details>' +
+      '<div class="pdfbar"><button type="button" class="pri" data-act="pdfFb">' + t('rv.pdf') + '</button><button type="button" data-act="pdfTest">' + t('rv.print') + '</button><span id="pdfmsg" role="status"></span></div>' + (tch ? teachBox : viol) +
+      '<details class="more"' + (tch ? ' open' : '') + '><summary>' + t('rv.byTopic') + '</summary><table class="t"><tr><th>' + t('rv.topic') + '</th><th class="n">' + t('rv.correctOf') + '</th><th class="n">' + t('q.wrong') + '</th><th class="n">' + t('q.blank') + '</th><th class="n">' + t('rv.points') + '</th><th>' + t('rv.accuracyCol') + '</th></tr>' + topRows + '</table></details>' +
       '<h2 class="sec">' + t('rv.questions') + '</h2><div id="qs"></div></main>');
     actions.filter = (b) => { filter = b.dataset.f; draw(); };
     const pdf = async (job) => {

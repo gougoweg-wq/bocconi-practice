@@ -176,9 +176,9 @@
       },
 
       // ---- notebook ----
-      async listNotebookAll() {
-        const u = await me();
-        return (await pages(() => client.from('mistake_notebook').select('*').eq('user_id', u.id).order('id', { ascending: true }))).map(rowToNb);
+      async listNotebookAll(f) {
+        const uid = (f && f.userId) || (await me()).id; // userId: teacher looks at a student's notebook (RLS)
+        return (await pages(() => client.from('mistake_notebook').select('*').eq('user_id', uid).order('id', { ascending: true }))).map(rowToNb);
       },
       async addNotebookEntries(entries) {
         const u = await me(), due = iso(Date.now() + DUE_DAYS * DAY);

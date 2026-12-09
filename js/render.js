@@ -39,18 +39,19 @@
     return (RU(lang) ? 'Ответ ' : 'Answer ') + LET[a] + (RU(lang) ? ': ' : ': ') + ex.line + '.';
   }
 
-  function solution(it, lang, openShort) {
+  /** open: falsy = all closed, true / 1 = Short open, 2 = Short + Step by step, 3 = all three (teacher review of a wrong answer) */
+  function solution(it, lang, open) {
     const s = it.sol || {}, ru = RU(lang);
     const steps = (s.steps || []).map((t) => '<li>' + esc(tx(t, lang)) + '</li>').join('');
     const detail = (s.detail || []).map((t) => '<p>' + esc(tx(t, lang)) + '</p>').join('');
     const why = BP.explainOptions(it, lang).map((o) => '<li class="' + (o.ok ? 'ok' : 'no') + '"><b>' + o.L + '</b> ' + esc(o.text) + ' — ' + esc(o.line) + '</li>').join('');
     return '<div class="sols">' +
-      '<details' + (openShort ? ' open' : '') + '><summary>' + (ru ? 'Кратко' : 'Short') + '</summary><p>' + esc(tx(s.short, lang)) + '</p></details>' +
-      '<details><summary>' + (ru ? 'По шагам' : 'Step by step') + '</summary><ol>' + steps + '</ol></details>' +
-      '<details><summary>' + (ru ? 'Подробно' : 'Detailed') + '</summary>' + detail + '<h5>' + (ru ? 'Каждый вариант ответа' : 'Every option') + '</h5><ul class="why">' + why + '</ul></details></div>';
+      '<details' + (open ? ' open' : '') + '><summary>' + (ru ? 'Кратко' : 'Short') + '</summary><p>' + esc(tx(s.short, lang)) + '</p></details>' +
+      '<details' + (open >= 2 ? ' open' : '') + '><summary>' + (ru ? 'По шагам' : 'Step by step') + '</summary><ol>' + steps + '</ol></details>' +
+      '<details' + (open >= 3 ? ' open' : '') + '><summary>' + (ru ? 'Подробно' : 'Detailed') + '</summary>' + detail + '<h5>' + (ru ? 'Каждый вариант ответа' : 'Every option') + '</h5><ul class="why">' + why + '</ul></details></div>';
   }
 
-  /** One question. st: {sel, reveal, flagged, hint, review, note, time, focus}; o: {n, lang, showFig, showPassage, meta, flagBtn, hintBtn} */
+  /** One question. st: {sel, reveal, flagged, hint, review, note, time, secAvg, openSol, focus}; o: {n, lang, showFig, showPassage, meta, flagBtn, hintBtn} */
   function question(it, i, st, o) {
     const lang = o.lang || 'en', ru = RU(lang);
     let h = '<article class="q' + (st.focus ? ' focus' : '') + '" id="q' + i + '" data-i="' + i + '"><header class="qh"><span class="qn">' + T('q.n', lang, { n: o.n }) + '</span>';
@@ -73,9 +74,9 @@
     if (st.review) {
       const a = st.sel, kind = a == null ? 'blank' : a === it.key ? 'ok' : 'bad';
       h += '<div class="verdict ' + kind + '"><b>' + (kind === 'ok' ? T('q.correct', lang) : kind === 'bad' ? T('q.wrong', lang) : T('q.blank', lang)) + '</b>' +
-        (st.time ? ' · ' + Math.round(st.time) + ' ' + T('u.s', lang) : '') + '<br>' + esc(diagnosis(it, a, lang)) + (kind !== 'ok' ? ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.' : '') + '</div>';
-      if (st.note) h += '<p class="note"><b>' + (ru ? 'Ваша заметка' : 'Your note') + '.</b> ' + esc(st.note) + '</p>';
-      h += solution(it, lang, false);
+        (st.time ? ' · ' + Math.round(st.time) + ' ' + T('u.s', lang) + (st.secAvg ? ' (' + T('rv.secAvg', lang, { n: Math.round(st.secAvg) }) + ')' : '') : '') + (st.hint ? ' · ' + T('rv.hintUsed', lang) : '') + '<br>' + esc(diagnosis(it, a, lang)) + (kind !== 'ok' ? ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.' : '') + '</div>';
+      if (st.note) h += '<p class="note"><b>' + (st.byTeacher ? (ru ? 'Заметка ученика' : 'Student note') : (ru ? 'Ваша заметка' : 'Your note')) + '.</b> ' + esc(st.note) + '</p>';
+      h += solution(it, lang, st.openSol || false);
     }
     return h + '</article>';
   }

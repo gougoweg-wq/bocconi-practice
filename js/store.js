@@ -45,6 +45,7 @@
    addNotebookEntries(entries)  entries [{id, templateId, diff, seed, topic, section, tag, attemptId}]; an existing id is re-opened. -> all entries
    listNotebook()               -> unresolved entries [{id, templateId, diff, seed, topic, section, tag, attemptId, createdAt, due, streak, resolved}]
    listNotebookDue(now)         -> unresolved entries with due <= now, oldest due first
+   listNotebookAll({userId})    -> every entry incl. resolved (teacher: userId of a student)
    resolveNotebook([{id, correct}])  correct: streak+1 (resolved at 2), wrong: streak 0; either way due moves +3 days. -> entries
 
    EXPORT
@@ -197,6 +198,8 @@
         wr(KEY.nb, nb);
         return ok(clone(nb));
       },
+      /** every entry, resolved ones too (f.userId is accepted for API parity: Local holds one user) */
+      listNotebookAll() { return ok(clone(rd(KEY.nb, []))); },
       /** all unresolved entries */
       listNotebook() { return ok(clone(rd(KEY.nb, []).filter((e) => !e.resolved))); },
       /** unresolved entries whose due date has come, oldest due first */

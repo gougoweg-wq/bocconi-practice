@@ -33,7 +33,7 @@
   /** Mastery 0..100 per topic: (sum w*c + 0.5*k) / (sum w + k) * 100, w = difficulty weight * 0.5^(age/14 days), k = 3. */
   function mastery(results, o) {
     o = o || {}; const now = o.now || Date.now(), k = o.k === undefined ? K : o.k, out = {};
-    const g = groupBy(results, (r) => r.topic);
+    const g = groupBy(results, o.key || ((r) => r.topic)); // o.key: group by something else (e.g. question type)
     Object.keys(g).forEach((t) => {
       let sw = 0, swc = 0, c = 0, w = 0, b = 0;
       g[t].forEach((r) => { const x = dw(r) * recency(r, now); sw += x; if (isRight(r)) { swc += x; c++; } else if (isBlank(r)) b++; else w++; });
@@ -47,7 +47,7 @@
   function trend(results, o) {
     o = o || {}; const now = o.now || Date.now(), cut = now - (o.days || 30) * DAY, minN = o.minN || 3, out = {};
     const val = (a) => { let sw = 0, swc = 0; a.forEach((r) => { sw += dw(r); if (isRight(r)) swc += dw(r); }); return (100 * (swc + 0.5 * K)) / (sw + K); };
-    const g = groupBy(results, (r) => r.topic);
+    const g = groupBy(results, o.key || ((r) => r.topic));
     Object.keys(g).forEach((t) => {
       const rec = g[t].filter((r) => tsOf(r, now) >= cut), old = g[t].filter((r) => tsOf(r, now) < cut);
       if (rec.length < minN || old.length < minN) { out[t] = { recent: null, before: null, delta: null, dir: null, nRecent: rec.length, nBefore: old.length }; return; }
@@ -70,12 +70,13 @@
     return { bySection: sec, byTopic: top, slowCorrect };
   }
 
-  /** Wrong answers by mistake tag, most frequent first: [{tag, count, share, topics:{topic:count}}] */
+  /** Wrong answers by mistake tag, most frequent first: [{tag, count, share, topics:{topic:count}, last (ms of the latest, if known)}] */
   function mistakes(results, limit) {
     const m = {}; let tot = 0;
     results.filter((r) => isWrong(r) && tagOf(r)).forEach((r) => {
       const x = m[tagOf(r)] || (m[tagOf(r)] = { tag: tagOf(r), count: 0, topics: {} });
       x.count++; tot++; x.topics[r.topic] = (x.topics[r.topic] || 0) + 1;
+      const at = tsOf(r, null); if (at !== null && at > (x.last || 0)) x.last = at;
     });
     const arr = Object.values(m).sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1));
     arr.forEach((x) => { x.share = tot ? x.count / tot : 0; });
@@ -101,6 +102,97 @@
       return { section: s, n: a.length, pc, pw, pb, ev, quota, points: quota * ev };
     });
     return { score, threshold: THRESHOLD, delta: score - THRESHOLD, n: nAll, provisional: nAll < 30, bySection };
+  }
+
+  /** Template type name (English) of a result; the template id when the template is unknown. */
+  const typeOf = (r) => {
+    const id = r.templateId || r.template_id, tp = BP.templates && BP.templates[id];
+    return tp && tp.type ? (typeof tp.type === 'string' ? tp.type : tp.type.en) : id || null;
+  };
+  const tplOf = (r) => r.templateId || r.template_id;
+  const avgOf = (a) => { const t = a.filter((r) => secOf(r) > 0); return t.length ? t.reduce((s, r) => s + secOf(r), 0) / t.length : null; };
+  const count = (a) => { const c = a.filter(isRight).length, w = a.filter(isWrong).length; return { n: a.length, correct: c, wrong: w, blank: a.length - c - w, acc: a.length ? c / a.length : 0 }; };
+
+  /** Weakest topics and weakest question types (template `type`), lowest mastery first. Rows with no wrong / blank answer and groups
+      smaller than minN (2) are left out. Row: {kind, key, topic, tpl, section, n, correct, wrong, blank, acc, mastery, avgSec, trend, tags:[top mistakes]} */
+  function weakAreas(results, o) {
+    o = o || {}; const now = o.now || Date.now(), minN = o.minN || 2, limit = o.limit || 5;
+    const build = (kind, key) => {
+      const M = mastery(results, { now, key }), T = trend(results, { now, key }), g = groupBy(results, key);
+      return Object.keys(M).filter((k) => M[k].n >= minN && M[k].correct < M[k].n).map((k) => {
+        const a = g[k], c = count(a);
+        return Object.assign(c, { kind, key: k, topic: a[0].topic, tpl: tplOf(a[0]), section: M[k].section, mastery: M[k].value, avgSec: avgOf(a), trend: T[k], tags: mistakes(a) });
+      }).sort((x, y) => x.mastery - y.mastery || y.n - x.n).slice(0, limit);
+    };
+    return { topics: build('topic', (r) => r.topic), types: build('type', typeOf) };
+  }
+
+  /** Per section: counts, accuracy, blank rate, avg seconds, points per question, points lost to wrong answers (penOf(r) each),
+      and guessHurts: more wrong than blank answers while an answered question earns under 0.1 points on average (guessing at chance level). */
+  function sectionStats(results, o) {
+    o = o || {}; const penOf = o.penOf || ((r) => (r.n_options === 3 ? PEN3 : PEN5)), g = groupBy(results, sectionOf);
+    return SECTION_ORDER.filter((s) => g[s]).map((s) => {
+      const a = g[s], c = count(a), pen = a.filter(isWrong).reduce((x, r) => x + penOf(r), 0), points = c.correct - pen, answered = c.correct + c.wrong;
+      return Object.assign(c, { section: s, blankRate: c.blank / c.n, avgSec: avgOf(a), points, ppq: points / c.n, penLost: pen, guessHurts: c.wrong > c.blank && answered >= 5 && points / answered < 0.1 });
+    });
+  }
+
+  /** Accuracy by difficulty 1..3 per section: [{section, d:{1:{n,acc}|null, 2, 3}}] */
+  function diffStats(results) {
+    const g = groupBy(results, sectionOf);
+    return SECTION_ORDER.filter((s) => g[s]).map((s) => {
+      const d = {}; [1, 2, 3].forEach((x) => { const a = g[s].filter((r) => r.diff === x); d[x] = a.length ? { n: a.length, acc: count(a).acc } : null; });
+      return { section: s, d };
+    });
+  }
+
+  /** Every wrong or skipped answer, newest first: [{attemptId, idx, templateId, topic, section, diff, chosen, kind:'wrong'|'blank', tag, timeSec, at}] */
+  function errorList(results, attempts) {
+    const at = {}; (attempts || []).forEach((a) => { at[a.id] = a.finishedAt || a.startedAt; });
+    return results.filter((r) => !isRight(r)).map((r) => {
+      const id = r.attemptId || r.attempt_id;
+      return { attemptId: id, idx: r.idx, templateId: tplOf(r), topic: r.topic, section: sectionOf(r), diff: r.diff, chosen: isBlank(r) ? null : r.chosen, kind: isBlank(r) ? 'blank' : 'wrong', tag: tagOf(r) || null, timeSec: secOf(r) || 0, at: tsOf(r, at[id] || 0) };
+    }).sort((a, b) => b.at - a.at || (a.attemptId < b.attemptId ? -1 : a.attemptId > b.attemptId ? 1 : a.idx - b.idx));
+  }
+  /** f: {topic, section, attemptId, kind, tag}; empty / missing = any */
+  const filterErrors = (list, f) => list.filter((e) => (!f.topic || e.topic === f.topic) && (!f.section || e.section === f.section) && (!f.attemptId || e.attemptId === f.attemptId) && (!f.kind || e.kind === f.kind) && (!f.tag || f.tag.split('|').indexOf(e.tag) >= 0));
+
+  /** Questions that took more than `factor` (2) times the average of their section: [{...result, secAvg, ratio}] slowest first */
+  function slowQuestions(results, o) {
+    o = o || {}; const f = o.factor || 2, tm = timing(results);
+    return results.filter((r) => secOf(r) > 0 && tm.bySection[sectionOf(r)] && secOf(r) > f * tm.bySection[sectionOf(r)].avg)
+      .map((r) => { const sa = tm.bySection[sectionOf(r)].avg; return { attemptId: r.attemptId || r.attempt_id, idx: r.idx, topic: r.topic, section: sectionOf(r), correct: isRight(r), blank: isBlank(r), timeSec: secOf(r), secAvg: sa, ratio: secOf(r) / sa }; })
+      .sort((a, b) => b.ratio - a.ratio);
+  }
+
+  /** Seconds per screen of an attempt with several questions per screen and no way back (the official format); null otherwise. */
+  function screenTimes(a) {
+    const per = a && a.meta && !a.meta.backNav ? a.meta.perScreen || 1 : 1, n = a && a.refs ? a.refs.length : 0;
+    if (per < 2 || !n || !a.times || !Object.keys(a.times).length) return null;
+    const out = [];
+    for (let p = 0; p < n; p += per) { let s = 0; for (let i = p; i < Math.min(n, p + per); i++) s += a.times[i] || 0; out.push({ screen: out.length + 1, from: p + 1, to: Math.min(n, p + per), sec: s }); }
+    return out;
+  }
+
+  /** Notebook state per topic: [{topic, open, overdue, nextDue, resolved}] + totals. entries: all entries including resolved ones. */
+  function notebookStats(entries, now) {
+    now = now || Date.now(); const g = groupBy(entries, (e) => e.topic);
+    const rows = Object.keys(g).map((t) => {
+      const open = g[t].filter((e) => !e.resolved), dues = open.map((e) => e.due).filter((x) => x != null);
+      return { topic: t, open: open.length, overdue: open.filter((e) => e.due != null && e.due <= now).length, nextDue: dues.length ? Math.min.apply(null, dues) : null, resolved: g[t].length - open.length };
+    }).sort((a, b) => b.open - a.open || b.overdue - a.overdue);
+    return { rows, open: rows.reduce((s, r) => s + r.open, 0), overdue: rows.reduce((s, r) => s + r.overdue, 0), resolved: rows.reduce((s, r) => s + r.resolved, 0) };
+  }
+
+  /** Headline numbers: finished tests, questions, time, last activity; score per 50 of the first vs the last k = min(3, n/2) finished tests. */
+  function summary(attempts, o) {
+    o = o || {}; const fin = attempts.filter((a) => a.status === 'finished' && a.score && a.score.total).sort((a, b) => a.startedAt - b.startedAt);
+    const per50 = (a) => (50 * a.score.raw) / a.score.total, mean = (a) => a.reduce((s, x) => s + per50(x), 0) / a.length, k = Math.min(3, Math.floor(fin.length / 2));
+    const first = k ? mean(fin.slice(0, k)) : null, last = k ? mean(fin.slice(-k)) : null, delta = k ? last - first : null;
+    return {
+      tests: fin.length, questions: fin.reduce((s, a) => s + a.score.total, 0), totalSec: fin.reduce((s, a) => s + Math.max(0, ((a.finishedAt || a.startedAt) - a.startedAt) / 1000), 0),
+      lastAt: attempts.reduce((m, a) => Math.max(m, a.updatedAt || a.finishedAt || a.startedAt || 0), 0) || null, k, first, last, delta, dir: delta === null ? null : delta >= 1 ? 'up' : delta <= -1 ? 'down' : 'flat',
+    };
   }
 
   /** Side-by-side comparison of two finished attempts (attempt.score objects). */
@@ -144,5 +236,5 @@
     return [cols.map(csvCell).join(',')].concat(rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))).join('\r\n') + '\r\n';
   }
 
-  BP.stats = { DIFF_W, HALF_LIFE, K, THRESHOLD, PRIOR, tsOf, tagOf, secOf, isBlank, isRight, isWrong, mastery, trend, timing, mistakes, predict, compare, live, csv, csvCell };
+  BP.stats = { weakAreas, sectionStats, diffStats, errorList, filterErrors, slowQuestions, screenTimes, notebookStats, summary, typeOf, DIFF_W, HALF_LIFE, K, THRESHOLD, PRIOR, tsOf, tagOf, secOf, isBlank, isRight, isWrong, mastery, trend, timing, mistakes, predict, compare, live, csv, csvCell };
 })(typeof window !== 'undefined' ? (window.BP = window.BP || {}) : (globalThis.BP = globalThis.BP || {}));
