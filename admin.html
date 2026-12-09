@@ -13,7 +13,7 @@ input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:4
 .big{font-size:32px;font-weight:700;color:var(--navy)}
 .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
 .live{background:#e6f3ec;color:var(--ok)}.fin{background:#e6eef8;color:var(--navy)}
-.grid{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px;margin-top:12px}
 .cell{border:1px solid var(--line);border-radius:3px;text-align:center;font-size:12px;padding:3px 0}
 .cell b{display:block;font-size:13px}
 .c-ok{background:#e6f3ec;border-color:#9fd1b3}.c-bad{background:#fbe9e7;border-color:#efb1ab}.c-cur{outline:2px solid var(--warn)}
@@ -33,7 +33,7 @@ let S={};
 function mmss(t){t=Math.max(0,Math.floor(t));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}
 function esc(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 async function poll(){try{const r=await fetch("https://ntfy.sh/"+TOPIC+"/json?poll=1&since=all");const t=await r.text();
- t.trim().split("\n").forEach(l=>{if(!l)return;let m;try{m=JSON.parse(l)}catch(e){return}if(m.event!=="message")return;let d;try{d=JSON.parse(m.message)}catch(e){return}if(!d.sid)return;if(!S[d.sid]||S[d.sid].ts<=d.ts)S[d.sid]=d});draw()}catch(e){}}
+ t.trim().split("\n").forEach(l=>{if(!l)return;let m;try{m=JSON.parse(l)}catch(e){return}if(m.event!=="message")return;let d;try{d=JSON.parse(m.message)}catch(e){return}if(!d.sid||/^TEST check/.test(d.name||""))return;if(!S[d.sid]||S[d.sid].ts<=d.ts)S[d.sid]=d});draw()}catch(e){}}
 function stats(d){let c=0,w=0,b=0;d.a.forEach((a,i)=>{if(a<0)b++;else if(a===KEY[i])c++;else w++});return{c,w,b,score:(c-0.2*w).toFixed(1)}}
 function draw(){const arr=Object.values(S).sort((a,b)=>b.start-a.start);if(!arr.length)return;
  list.innerHTML=arr.map(d=>{const s=stats(d),now=d.done?(d.end||d.ts):Date.now(),used=Math.min(TOTAL,(now-d.start)/1000),stale=!d.done&&Date.now()-d.ts>60000;
