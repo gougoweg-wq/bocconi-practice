@@ -9,7 +9,10 @@
   let curUser = null, notes = [];
   const lang = () => I.lang();
   const roleOf = (u) => (!u ? null : u.role || 'student');
-  const isTeacher = () => roleOf(curUser) === 'teacher';
+  const loginOf = (u) => (!u ? '' : u.login || String(u.email || '').split('@')[0]).toLowerCase();
+  const canSwitch = () => { const l = (BP.config && BP.config.logins) || {}, k = loginOf(curUser); return !!(curUser && k && Object.prototype.hasOwnProperty.call(l, k) && l[k].canSwitch); };
+  const viewMode = () => { let m = null; try { m = localStorage.getItem('bp.viewMode'); } catch (e) { /* storage unavailable */ } return m === 'student' ? 'student' : 'teacher'; };
+  const isTeacher = () => (canSwitch() ? viewMode() === 'teacher' : roleOf(curUser) === 'teacher');
   const needsStore = (name) => (typeof store[name] === 'function' ? null : new Error('This storage does not support ' + name + ' yet.'));
   /** call a store method; rejects with a clear message when the method is missing */
   const call = (name, ...args) => { const e = needsStore(name); return e ? Promise.reject(e) : Promise.resolve(store[name](...args)); };
@@ -39,7 +42,8 @@
       : tests + '<a href="#/me"' + on('#/me') + '>' + t('nav.progress') + '</a>');
     const who = !curUser || min ? '' : (curUser.name || curUser.email ? '<span class="who">' + esc(curUser.name || curUser.email) + '</span>' : '') +
       '<button type="button" class="link inv" data-act="signout">' + t('nav.signout') + '</button>';
-    return '<header class="top"><a class="brand" href="' + (tch ? '#/teacher' : '#/') + '">Bocconi Prep</a><nav class="nav">' + nav + '</nav><span class="sp"></span>' + who + langSeg() + '</header>';
+    const vm = !curUser || min || !canSwitch() ? '' : '<span class="seg vm" role="group" aria-label="' + esc(t('nav.viewMode')) + '">' + [['teacher', 'nav.modeTeacher'], ['student', 'nav.modeStudent']].map((m) => '<button type="button" data-view="' + m[0] + '" class="' + (m[0] === (tch ? 'teacher' : 'student') ? 'on' : '') + '" aria-pressed="' + (m[0] === (tch ? 'teacher' : 'student')) + '">' + t(m[1]) + '</button>').join('') + '</span>';
+    return '<header class="top"><a class="brand" href="' + (tch ? '#/teacher' : '#/') + '">Bocconi Prep</a><nav class="nav">' + nav + '</nav><span class="sp"></span>' + vm + who + langSeg() + '</header>';
   }
   const langSeg = () => '<span class="seg" role="group" aria-label="Language">' + ['ru', 'en'].map((l) => '<button type="button" data-lang="' + l + '" class="' + (l === lang() ? 'on' : '') + '">' + l.toUpperCase() + '</button>').join('') + '</span>';
   function footer(wide) {
@@ -100,6 +104,7 @@
       if (!curUser && path !== '/login') { sessionStorage.setItem('bp.next', location.hash); location.replace('#/login'); return; }
       if (curUser && path === '/login') { location.replace(isTeacher() ? '#/teacher' : '#/'); return; }
       const teacherOnly = path.indexOf('/teacher') === 0;
+      if (canSwitch() && ((teacherOnly && !isTeacher()) || (path === '/me' && isTeacher()))) { location.replace(isTeacher() ? '#/teacher' : '#/'); return; }
       if (teacherOnly && !isTeacher()) { msgPage(t('err.teacherTitle'), t('err.teacherText')); return; }
       if (path === '/login') await loginRoute();
       else if (path === '/exam') await examRoute(q);
@@ -114,6 +119,13 @@
   window.addEventListener('hashchange', route);
   try { if (store.onAuthChange) store.onAuthChange((u) => { if ((u && u.id) !== (curUser && curUser.id)) route(); }); } catch (e) { console.warn(e); }
   app.addEventListener('click', (e) => {
+    const v = e.target.closest('[data-view]');
+    if (v && canSwitch()) {
+      try { localStorage.setItem('bp.viewMode', v.dataset.view === 'student' ? 'student' : 'teacher'); } catch (x) { /* storage unavailable */ }
+      const dest = isTeacher() ? '#/teacher' : '#/';
+      if (location.hash === dest || (dest === '#/' && !location.hash)) route(); else location.hash = dest;
+      return;
+    }
     const l = e.target.closest('[data-lang]');
     if (l) {
       I.setLang(l.dataset.lang);

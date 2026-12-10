@@ -61,7 +61,7 @@
   const DAY = 86400000, DUE_DAYS = 3, NEED_CORRECT = 2;
   const KEY = { user: 'bp.user', att: 'bp.attempts', nb: 'bp.notebook', ir: 'bp.itemres', asg: 'bp.assignments' };
   const LOGINS = () => (BP.CONFIG && BP.CONFIG.logins) || {};
-  const PASSWORDS = { admin: 'admin1234', nikita: '1234' }; // local mode only: plain compare, nothing secret lives in the browser
+  const PASSWORDS = { admin: 'admin1234', nikita: '1234', guest: '1234' }; // local mode only: plain compare, nothing secret lives in the browser
   const hex = (n) => { let s = ''; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
   const uuid = () => {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();

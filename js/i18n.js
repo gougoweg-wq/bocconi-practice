@@ -27,7 +27,7 @@
     // common
     'c.back': ['Назад', 'Back'], 'c.cancel': ['Отмена', 'Cancel'], 'c.close': ['Закрыть', 'Close'], 'c.home': ['На главную', 'Back to home'],
     'c.ok': ['Подтвердить', 'Confirm'], 'c.start': ['Начать', 'Start'],
-    'nav.tests': ['Тесты', 'Tests'], 'nav.progress': ['Мой прогресс', 'My progress'], 'nav.students': ['Ученики', 'Students'], 'nav.signout': ['Выйти', 'Sign out'],
+    'nav.tests': ['Тесты', 'Tests'], 'nav.progress': ['Мой прогресс', 'My progress'], 'nav.students': ['Ученики', 'Students'], 'nav.viewMode': ['Режим просмотра', 'View mode'], 'nav.modeTeacher': ['Учитель', 'Teacher'], 'nav.modeStudent': ['Ученик', 'Student'], 'nav.signout': ['Выйти', 'Sign out'],
     'warn.data': ['Часть данных не удалось загрузить.', 'Some data could not be loaded.'],
     'err.title': ['Что-то пошло не так', 'Something went wrong'],
     'err.teacherTitle': ['Раздел преподавателя', 'Teacher area'], 'err.teacherText': ['Эта страница доступна только преподавателю.', 'This page is for the teacher account.'],

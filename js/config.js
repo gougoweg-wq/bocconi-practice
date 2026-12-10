@@ -3,8 +3,8 @@
   BP.config = {
     supabaseUrl: 'https://yavcmahjrjhajewqitng.supabase.co',
     supabaseKey: 'sb_publishable_Z2WB7XlC5CcMH_5b_ABhyg_10uuc28Q',
-    // The only two accounts (no registration). Supabase email = login + '@' + emailDomain.
-    logins: { admin: { role: 'teacher', name: 'Матвей' }, nikita: { role: 'student', name: 'Никита' } },
+    // The only accounts (guest = teacher in the DB, may switch between the teacher and student views) (no registration). Supabase email = login + '@' + emailDomain.
+    logins: { admin: { role: 'teacher', name: 'Матвей' }, nikita: { role: 'student', name: 'Никита' }, guest: { role: 'teacher', name: 'Гость', canSwitch: true } },
     emailDomain: 'bocconi-prep.local',
   };
   BP.CONFIG = BP.config;

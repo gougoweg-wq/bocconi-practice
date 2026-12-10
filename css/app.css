@@ -308,3 +308,5 @@ details.errrow>summary:hover{background:var(--sel)}details.errrow[open]>summary{
 h3.sec{font-size:17px;margin:26px 0 8px}
 @media(max-width:1100px){.tpsum{grid-template-columns:1fr}.errhead{display:none}details.errrow>summary{grid-template-columns:1fr 1fr}}
 table.weakt{table-layout:auto}table.weakt button{padding:5px 10px;font-size:14px}table.weakt td.wide{min-width:0;max-width:380px}table.weakt th,table.weakt td{padding-left:8px;padding-right:8px}
+
+.seg.vm{margin-right:8px}

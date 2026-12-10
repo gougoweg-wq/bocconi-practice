@@ -17,7 +17,8 @@
 
   async function home(ctx) {
     const esc = ctx.esc, t = ctx.t, num = ctx.num, ago = (x) => (x ? BP.i18n.ago(x) : t('t.never'));
-    const [students, attempts, asgs] = await Promise.all([ctx.soft('listStudents', []), ctx.soft('listAttempts', [], { all: true }), ctx.soft('listAssignments', [], {})]);
+    let [students, attempts, asgs] = await Promise.all([ctx.soft('listStudents', []), ctx.soft('listAttempts', [], { all: true }), ctx.soft('listAssignments', [], {})]);
+    const isStudent = new Set(students.map((s) => s.id)); attempts = attempts.filter((a) => isStudent.has(a.userId)); // teacher accounts' own attempts (e.g. the guest) are not students' work
     const results = await Promise.all(students.map((s) => ctx.soft('listItemResults', [], { userId: s.id })));
     const pred = students.map((s, i) => (results[i].length ? S.predict(results[i], { penOf: BP.cabinet.penOf }) : null));
     const weak = results.map((r) => S.weakAreas(r, { limit: 3 }).topics);
