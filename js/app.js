@@ -282,6 +282,9 @@
     const meta = A.meta, timed = !!meta.timeMin, instant = !!meta.instant, free = !!meta.backNav, per = free ? 1 : (meta.perScreen || 1); // one question per screen, except the official format
     const deadline = timed ? A.startedAt + meta.timeMin * MIN : null;
     const hints = A.hints || (A.hints = {});
+    // compact per-question behaviour log for the teacher: log[i] = [[sec since start, code, value?], ...] (codes in js/render.js), at most 60 events per question
+    const log = A.log || (A.log = {}); let away = false;
+    const rec = (i, code, v) => { const a = log[i] || (log[i] = []), e = [Math.round((Date.now() - A.startedAt) / 1000), code]; if (v !== undefined) e.push(v); a.push(e); if (a.length > 60) a.shift(); };
     let pos = Math.min(A.pos || 0, items.length - 1); pos -= pos % per;
     let focus = pos, done = false, saveT = null, drawer = null;
 
@@ -338,11 +341,12 @@
     function syncNotes() { if (!free) return; $('#nlabel').textContent = t('x.noteFor', { n: focus + 1 }); $('#notes').value = A.notes[focus] || ''; }
     function setFocus(i) { if (i === focus) return; focus = i; main.querySelectorAll('.q').forEach((e) => e.classList.toggle('focus', per > 1 && +e.dataset.i === i)); syncNotes(); }
     function draw() { drawMain(); drawGrid(); drawLabels(); drawDrawer(); }
-    function go(p, i) { pos = p; focus = i === undefined ? p : i; A.pos = pos; persist(); draw(); if (i === undefined) window.scrollTo(0, 0); else { const e = $('#q' + i); if (e) e.scrollIntoView({ block: 'center' }); } }
+    function go(p, i) { const moved = p !== pos; if (moved) idxs().forEach((q) => rec(q, 'l')); pos = p; focus = i === undefined ? p : i; A.pos = pos; if (moved) idxs().forEach((q) => rec(q, 'o')); persist(); draw(); if (i === undefined) window.scrollTo(0, 0); else { const e = $('#q' + i); if (e) e.scrollIntoView({ block: 'center' }); } }
 
     function pick(i, k) {
       if (instant && answered(i)) return;
-      if (A.answers[i] === k && !instant) delete A.answers[i]; else A.answers[i] = k;
+      const was = A.answers[i];
+      if (was === k && !instant) { delete A.answers[i]; rec(i, 'x'); } else { A.answers[i] = k; rec(i, was === undefined ? 'p' : 'c', k); }
       focus = i; persist(); drawMain(); drawGrid(); syncNotes();
     }
     const unanswered = (ix) => ix.filter((i) => !answered(i)).length;
@@ -355,8 +359,8 @@
       if (ok) { if (last) finish(false); else go(pos + per); }
     }
     actions.pick = (b) => pick(+b.dataset.i, +b.dataset.k);
-    actions.flag = (b) => { const i = +b.dataset.i; if (A.flags[i]) delete A.flags[i]; else A.flags[i] = true; persist(); draw(); };
-    actions.hint = (b) => { hints[+b.dataset.i] = true; persist(); drawMain(); };
+    actions.flag = (b) => { const i = +b.dataset.i; if (A.flags[i]) delete A.flags[i]; else A.flags[i] = true; rec(i, A.flags[i] ? 'f' : 'u'); persist(); draw(); };
+    actions.hint = (b) => { if (!hints[+b.dataset.i]) rec(+b.dataset.i, 'h'); hints[+b.dataset.i] = true; persist(); drawMain(); };
     actions.next = next;
     actions.prev = () => { if (pos > 0) go(pos - per); };
     actions.grid = (b) => { if (free) { const i = +b.dataset.i; drawer = null; go(i - (i % per), i); } };
@@ -370,7 +374,7 @@
     rerender = () => { drawMain(); drawLabels(); document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang())); if (!$('#banner').hidden && $('#banner').style.display === 'flex') banner(); };
 
     main.addEventListener('click', (e) => { const q = e.target.closest('.q'); if (q) setFocus(+q.dataset.i); });
-    if (free) $('#notes').addEventListener('input', (e) => { if (e.target.value) A.notes[focus] = e.target.value; else delete A.notes[focus]; persist(); });
+    if (free) $('#notes').addEventListener('input', (e) => { if (e.target.value) A.notes[focus] = e.target.value; else delete A.notes[focus]; const lg = log[focus]; if (!lg || !lg.length || lg[lg.length - 1][1] !== 'n') rec(focus, 'n'); persist(); });
 
     // ----- timer and time per question -----
     let lastTick = Date.now(), lastSave = lastTick;
@@ -410,17 +414,19 @@
         const k = /[1-5]/.test(e.key) ? +e.key - 1 : 'abcde'.indexOf(e.key.toLowerCase());
         if (k >= 0 && k < items[focus].options.length) pick(focus, k);
       },
+      away: (a) => { if (done || a === away) return; away = a; idxs().forEach((q) => rec(q, a ? 'b' : 'v')); persist(1500); },
       hide: () => { persist(true); if (store.saveSoon && store.saveSoon.flush) store.saveSoon.flush(); },
     };
-    const ev = [[document, 'keydown', L.key], [window, 'pagehide', L.hide]];
+    const evAway = [() => L.away(document.hidden), () => L.away(true), () => L.away(document.hidden)];
+    const ev = [[document, 'keydown', L.key], [window, 'pagehide', L.hide], [document, 'visibilitychange', evAway[0]], [window, 'blur', evAway[1]], [window, 'focus', evAway[2]]];
     if (timed) ev.push([document, 'visibilitychange', L.vis], [window, 'blur', L.blur], [document, 'fullscreenchange', L.fs], [document, 'webkitfullscreenchange', L.fs],
       [document, 'copy', L.block], [document, 'cut', L.block], [document, 'contextmenu', L.block], [document, 'selectstart', L.block], [document, 'dragstart', L.block]);
     ev.forEach(([tg, n, f]) => tg.addEventListener(n, f));
     const stop = () => { clearInterval(iv); clearTimeout(saveT); ev.forEach(([tg, n, f]) => tg.removeEventListener(n, f)); };
-    teardown = () => { if (!done) { stop(); persist(true); } };
+    teardown = () => { if (!done) { stop(); idxs().forEach((q) => rec(q, 'l')); persist(true); } };
 
     async function finish(auto) {
-      if (done) return; done = true; stop();
+      if (done) return; idxs().forEach((q) => rec(q, 'l')); done = true; stop();
       document.querySelectorAll('.modal').forEach((m) => m.remove());
       A.status = 'finished'; A.finishedAt = deadline ? Math.min(Date.now(), deadline) : Date.now(); A.auto = !!auto; A.pos = pos;
       A.score = BP.score(items, A.answers); A.score.total = items.length;
@@ -441,6 +447,7 @@
       location.hash = '#/review/' + A.id;
     }
 
+    idxs().forEach((q) => rec(q, 'o'));
     draw(); drawTimer(Date.now());
     if (resumed && timed) banner();
     if (deadline && Date.now() >= deadline) finish(true);
@@ -472,6 +479,7 @@
       : '<div class="verd">' + t('rv.accuracy', { p: Math.round(100 * sc.correct / total) }) + '</div>';
     const tch = isTeacher(), hintsN = Object.keys(A.hints || {}).filter((k) => A.hints[k]).length, notesN = Object.keys(A.notes || {}).filter((k) => A.notes[k]).length;
     const secSum = {}; items.forEach((it, i) => { if (A.times[i] > 0) { const x = secSum[it.section] || (secSum[it.section] = { s: 0, n: 0 }); x.s += A.times[i]; x.n++; } });
+    const tms = Object.values(A.times || {}).filter((x) => x > 0), avgT = tms.length ? tms.reduce((x, y) => x + y, 0) / tms.length : 0, expT = BP.ui.expectedSec(A, total), endT = ((A.finishedAt || A.updatedAt || A.startedAt) - A.startedAt) / 1000;
     const secAvg = (it) => (secSum[it.section] ? secSum[it.section].s / secSum[it.section].n : 0);
     const viol = !(A.violations && A.violations.length) ? (tch ? '<p class="note">' + t('rv.noEvents') + '</p>' : '')
       : tch ? '<h3 class="sec">' + t('rv.events', { n: A.violations.length }) + '</h3><table class="t narrow"><tr><th class="n">#</th><th class="n">' + t('rv.sinceStart') + '</th><th>' + t('rv.clock') + '</th><th>' + t('rv.event') + '</th></tr>' +
@@ -487,7 +495,7 @@
       const f = (k, label) => '<button type="button" data-act="filter" data-f="' + k + '" class="' + (filter === k ? 'on' : '') + '">' + label + ' (' + counts[k] + ')</button>';
       $('#qs').innerHTML = '<div class="filters">' + f('all', t('rv.fAll')) + f('bad', t('rv.fWrong')) + f('blank', t('rv.fBlank')) + (counts.flag ? f('flag', t('rv.fFlag')) : '') + '</div><div class="rev">' +
         (ix.length ? BP.ui.screen(items, ix, (i) => ({ sel: A.answers[i] === undefined ? null : A.answers[i], reveal: true, review: true, flagged: !!A.flags[i], note: A.notes[i], time: A.times[i],
-          hint: tch && !!(A.hints || {})[i], secAvg: tch ? secAvg(items[i]) : 0, byTeacher: tch, openSol: tch ? (kindOf(i) === 'ok' ? 2 : 3) : false }), { lang: lang(), review: true, meta: true }) : '<p class="lead">' + t('rv.noneInFilter') + '</p>') + '</div>';
+          hint: tch && !!(A.hints || {})[i], secAvg: tch ? secAvg(items[i]) : 0, analytics: tch ? BP.ui.analytics(items[i], { a: A.answers[i], T: A.times[i] || 0, log: (A.log || {})[i], hint: !!(A.hints || {})[i], flag: !!A.flags[i], avg: avgT, exp: expT, end: endT }, lang(), { verdict: true }) : '', byTeacher: tch, openSol: tch ? (kindOf(i) === 'ok' ? 2 : 3) : false }), { lang: lang(), review: true, meta: true }) : '<p class="lead">' + t('rv.noneInFilter') + '</p>') + '</div>';
       window.scrollTo(0, y);
     }
     setPage('<main class="page"><p class="crumb"><a href="' + back + '">← ' + (isTeacher() && !mine ? t('nav.students') : t('nav.tests')) + '</a></p><h1>' + esc(specName(A.spec)) + '</h1><p class="lead">' + esc(A.userName) + ' · ' + fmtDate(A.startedAt) + (A.auto ? ' · ' + t('rv.auto') : '') +

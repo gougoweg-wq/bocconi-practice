@@ -39,6 +39,51 @@
     return (RU(lang) ? 'Ответ ' : 'Answer ') + LET[a] + (RU(lang) ? ': ' : ': ') + ex.line + '.';
   }
 
+
+  // ---- behaviour analytics (teacher): input is the per-question event log [[t, code, value], ...], t = s since test start.
+  //      codes: o open, l leave, p first pick, c changed pick, x clear, f flag, u unflag, h hint, n note, b tab left, v tab back ----
+  const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  /** visits, away time and the answer path (each pick with the active seconds spent on the question before it); end = seconds since start "now" */
+  function behaviour(ev, end) {
+    const r = { visits: 0, away: 0, picks: [] }; let acc = 0, since = null, awayAt = null;
+    (ev || []).forEach((e) => {
+      const t = e[0], c = e[1];
+      if (c === 'o') { r.visits++; since = t; awayAt = null; }
+      else if (c === 'l') { if (since !== null) acc += t - since; since = null; if (awayAt !== null) r.away += t - awayAt; awayAt = null; }
+      else if (c === 'b') { if (since !== null) { acc += t - since; since = null; awayAt = t; } }
+      else if (c === 'v') { if (awayAt !== null) { r.away += t - awayAt; awayAt = null; since = t; } }
+      else if (c === 'p' || c === 'c' || c === 'x') r.picks.push({ k: c === 'x' ? null : e[2], act: acc + (since !== null ? t - since : 0) });
+    });
+    if (awayAt !== null && end > awayAt) r.away += end - awayAt;
+    return r;
+  }
+  /** one-line reading of the behaviour. Fast / slow are relative to the mean of the attempt's average and the expected time per question. */
+  function verdictKey(it, d, b) {
+    const a = d.a, chosen = b.picks.filter((p) => p.k !== null).map((p) => p.k);
+    if (a === undefined || a === null) return d.cur ? 'an.v.working' : (b.visits || d.T > 0 ? 'an.v.skipped' : 'an.v.unseen');
+    const first = chosen.length ? chosen[0] : a, ok = a === it.key; let ch = 0;
+    for (let k = 1; k < chosen.length; k++) if (chosen[k] !== chosen[k - 1]) ch++;
+    if (ch) { if (first === it.key && !ok) return 'an.v.rightToWrong'; if (first !== it.key && ok) return 'an.v.wrongToRight'; if (ch >= 2) return 'an.v.wavered'; }
+    const ref = d.avg > 0 ? (d.avg + d.exp) / 2 : d.exp, spd = d.T < 0.4 * ref ? 'fast' : d.T > 1.5 * ref ? 'slow' : 'norm';
+    return 'an.v.' + (ok ? 'ok' : 'bad') + spd;
+  }
+  /** expected seconds per question: the mode's time limit / questions, else 90 (75 min / 50 q) */
+  const expectedSec = (A, n) => (A.meta && A.meta.timeMin && n ? A.meta.timeMin * 60 / n : 90);
+  /** Behaviour block for one question. d: {a, T, log, hint, flag, avg, exp, end, cur}; o: {verdict (teacher reading), diag}. */
+  function analytics(it, d, lang, o) {
+    o = o || {}; const b = behaviour(d.log, d.end), has = !!(d.log && d.log.length), L = (k, v) => T(k, lang, v);
+    const cell = (k, v) => '<span class="anc"><i>' + L(k) + '</i> ' + v + '</span>';
+    const first = b.picks.length ? mmss(b.picks[0].act) : '–', yn = (x) => L(x ? 'an.yes' : 'an.no');
+    const path = has && b.picks.length ? b.picks.map((p) => (p.k === null ? L('an.cleared') : LET[p.k]) + ' (' + mmss(p.act) + ')').join(' → ') : (d.a === undefined || d.a === null ? '–' : LET[d.a]);
+    let h = '<div class="an"><p class="anh">' + L('an.title') + '</p><div class="angrid">' + cell('an.total', mmss(d.T || 0)) +
+      (has ? cell('an.first', first) + cell('an.visits', b.visits) + cell('an.away', mmss(b.away)) : '') + cell('an.hint', yn(d.hint)) + cell('an.flag', yn(d.flag)) + '</div>' +
+      '<p class="anpath"><i>' + L('an.path') + '</i> ' + esc(path) + '</p>';
+    if (!has) h += '<p class="anno">' + L('an.nolog') + '</p>';
+    if (o.diag && d.a !== undefined && d.a !== null && d.a !== it.key) h += '<p class="andiag"><i>' + L('an.diag') + '</i> ' + esc(diagnosis(it, d.a, lang)) + '</p>';
+    if (o.verdict) h += '<p class="anv">' + L(verdictKey(it, d, b)) + '</p>';
+    return h + '</div>';
+  }
+
   /** open: falsy = all closed, true / 1 = Short open, 2 = Short + Step by step, 3 = all three (teacher review of a wrong answer) */
   function solution(it, lang, open) {
     const s = it.sol || {}, ru = RU(lang);
@@ -76,6 +121,7 @@
       h += '<div class="verdict ' + kind + '"><b>' + (kind === 'ok' ? T('q.correct', lang) : kind === 'bad' ? T('q.wrong', lang) : T('q.blank', lang)) + '</b>' +
         (st.time ? ' · ' + Math.round(st.time) + ' ' + T('u.s', lang) + (st.secAvg ? ' (' + T('rv.secAvg', lang, { n: Math.round(st.secAvg) }) + ')' : '') : '') + (st.hint ? ' · ' + T('rv.hintUsed', lang) : '') + '<br>' + esc(diagnosis(it, a, lang)) + (kind !== 'ok' ? ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.' : '') + '</div>';
       if (st.note) h += '<p class="note"><b>' + (st.byTeacher ? (ru ? 'Заметка ученика' : 'Student note') : (ru ? 'Ваша заметка' : 'Your note')) + '.</b> ' + esc(st.note) + '</p>';
+      if (st.analytics) h += st.analytics;
       h += solution(it, lang, st.openSol || false);
     }
     return h + '</article>';
@@ -104,5 +150,5 @@
     return out;
   }
 
-  BP.ui = { esc, tx, figure, passage, options, diagnosis, solution, question, screen };
+  BP.ui = { esc, tx, figure, passage, options, diagnosis, solution, question, screen, behaviour, verdictKey, analytics, expectedSec };
 })(typeof window !== 'undefined' ? (window.BP = window.BP || {}) : (globalThis.BP = globalThis.BP || {}));

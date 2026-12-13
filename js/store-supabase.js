@@ -22,7 +22,7 @@
       score: sc ? sc.raw : null, correct: sc ? sc.correct : null, wrong: sc ? sc.wrong : null, blank: sc ? sc.blank : null,
       by_section: sc ? sc.bySection || null : null, by_topic: sc ? sc.byTopic || null : null,
       user_name: a.userName || null, refs: a.refs || null, notes: a.notes || {}, hints: a.hints || {},
-      extra: { key: a.key, meta: m, pos: a.pos, auto: !!a.auto, nbIds: a.nbIds || null, total: sc ? sc.total : null },
+      extra: { key: a.key, meta: m, pos: a.pos, auto: !!a.auto, nbIds: a.nbIds || null, log: a.log || null, total: sc ? sc.total : null },
     };
   }
   function rowToAttempt(r) {
@@ -34,6 +34,7 @@
       notes: r.notes || {}, hints: r.hints || {}, violations: r.violations || [], pos: x.pos || 0, auto: !!x.auto, score: sc, updatedAt: ms(r.updated_at),
     };
     if (x.nbIds) a.nbIds = x.nbIds;
+    if (x.log) a.log = x.log;
     return a;
   }
   const resultToRow = (r, attemptId, userId) => ({
