@@ -310,3 +310,21 @@ h3.sec{font-size:17px;margin:26px 0 8px}
 table.weakt{table-layout:auto}table.weakt button{padding:5px 10px;font-size:14px}table.weakt td.wide{min-width:0;max-width:380px}table.weakt th,table.weakt td{padding-left:8px;padding-right:8px}
 
 .seg.vm{margin-right:8px}
+
+/* teacher live view */
+.lvstat{padding:4px 12px;border-radius:12px;font-size:14px;font-weight:600}.lvstat.on{background:var(--okbg);color:var(--ok)}.lvstat.off{background:#eef0f3;color:var(--mute)}
+#lv-banner{margin:0 0 12px;padding:12px 16px;border-left:3px solid var(--navy);background:var(--sel)}
+.lvhead{display:flex;flex-wrap:wrap;gap:12px 32px;margin:8px 0 14px;padding:12px 16px;background:var(--paper);border:1px solid var(--line);border-radius:4px}
+.lvc{display:flex;flex-direction:column;gap:2px;font-size:14px}.lvc b{font-size:17px;font-weight:600}
+.lvctl{display:flex;gap:24px;flex-wrap:wrap;margin:0 0 12px;font-size:15px}.lvctl label{display:flex;gap:6px;align-items:center}
+.lvgrid{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 12px}
+.lvgrid button{min-width:32px;padding:4px 6px;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:3px}
+.lvgrid button.ok{background:var(--okbg);border-color:var(--ok)}.lvgrid button.bad{background:var(--badbg);border-color:var(--bad)}.lvgrid button.cur{outline:2px solid var(--navy);font-weight:700}
+.lvleg{margin-left:12px;font-size:13px;color:var(--mute)}.lvleg i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;border:1px solid var(--line);vertical-align:middle}
+.lvleg i.ok{background:var(--okbg);border-color:var(--ok)}.lvleg i.bad{background:var(--badbg);border-color:var(--bad)}.lvleg i.cur{outline:2px solid var(--navy)}
+.lvtag{background:var(--navy);color:#fff;font-size:12px;padding:2px 8px;border-radius:3px}
+.lvq.lvnow{border-color:var(--navy);box-shadow:0 0 0 2px var(--sel)}.lvq{margin-bottom:16px;scroll-margin-top:12px}
+.lvq .opt.lock{cursor:default}.lvq .stem{font-size:18px}
+.lvtl{list-style:none;padding:0;margin:6px 0;font-size:14px;color:var(--mute)}.lvtl .n{display:inline-block;min-width:44px;font-variant-numeric:tabular-nums}
+.lvlist{display:none}.lvbody.compact .lvlist{display:table}.lvbody.compact #lv-cards{display:none}
+.lvrow.ok .k{color:var(--ok)}.lvrow.bad .k{color:var(--bad)}.lvrow.lvnow{background:var(--sel)}

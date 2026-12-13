@@ -1,4 +1,4 @@
-/* App: hash routing (#/login, #/, #/me, #/exam?<spec>|?a=<assignment>, #/review/<id>, #/teacher[/student/<id>|/compare]), sign-in, home, exam runner with light proctoring, review.
+/* App: hash routing (#/login, #/, #/me, #/exam?<spec>|?a=<assignment>, #/review/<id>, #/teacher[/student/<id>|/live/<attemptId>|/compare]), sign-in, home, exam runner with light proctoring, review.
    All interface text comes from BP.t (js/i18n.js); questions and options stay English. */
 (function (BP) {
   'use strict';
@@ -112,6 +112,7 @@
       else if (path === '/me') await BP.cabinet.studentRoute(ctx);
       else if (path === '/teacher') await BP.teacher.home(ctx);
       else if (path.indexOf('/teacher/student/') === 0) await BP.teacher.student(ctx, decodeURIComponent(path.slice(17)));
+      else if (path.indexOf('/teacher/live/') === 0) await BP.teacherLive(ctx, decodeURIComponent(path.slice(14)));
       else if (path === '/teacher/compare') await BP.teacher.compare(ctx, q);
       else await homeRoute();
     } catch (e) { fail(e); }
@@ -300,7 +301,7 @@
     const persist = (now) => {
       clearTimeout(saveT); A.updatedAt = Date.now();
       if (now === true) return quiet(store.saveAttempt(A));
-      if (typeof store.saveSoon === 'function') return quiet(store.saveSoon(A, typeof now === 'number' ? now : 5000));
+      if (typeof store.saveSoon === 'function') return quiet(store.saveSoon(A, typeof now === 'number' ? now : 3000));
       saveT = setTimeout(() => quiet(store.saveAttempt(A)), 300);
     };
 

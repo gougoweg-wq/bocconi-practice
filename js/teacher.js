@@ -50,10 +50,10 @@
       const now = Date.now(), box = document.getElementById('live'); if (!box) return;
       live = live.filter((a) => a.status === 'active').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       document.getElementById('livebox').hidden = !live.length;
-      box.innerHTML = live.length ? '<table class="t"><tr><th>' + t('t.student') + '</th><th>' + t('t.test') + '</th><th>' + t('t.progress') + '</th><th class="n">' + t('t.timeLeft') + '</th><th class="n">' + t('cab.winEvents') + '</th><th>' + t('t.update') + '</th></tr>' + live.map((a) => {
+      box.innerHTML = live.length ? '<table class="t"><tr><th>' + t('t.student') + '</th><th>' + t('t.test') + '</th><th>' + t('t.progress') + '</th><th class="n">' + t('t.timeLeft') + '</th><th class="n">' + t('cab.winEvents') + '</th><th>' + t('t.update') + '</th><th></th></tr>' + live.map((a) => {
         const l = S.live(a, now), pct = l.total ? Math.round(100 * l.answered / l.total) : 0;
         return '<tr><td><a href="#/teacher/student/' + encodeURIComponent(a.userId) + '">' + esc(a.userName || stName(a.userId)) + '</a></td><td>' + modeLabel(ctx, a) + '</td><td><span class="pbar"><i style="width:' + pct + '%"></i></span> ' + l.answered + ' / ' + l.total + '</td><td class="n">' +
-          (l.left === null ? ctx.mmss(l.elapsed) + ' ' + t('t.elapsed') : l.left <= 0 ? '<span class="badtxt">' + t('t.timeUp') + '</span>' : ctx.mmss(l.left)) + '</td><td class="n' + (l.violations ? ' badtxt' : '') + '">' + l.violations + '</td><td>' + ago(l.seen) + '</td></tr>';
+          (l.left === null ? ctx.mmss(l.elapsed) + ' ' + t('t.elapsed') : l.left <= 0 ? '<span class="badtxt">' + t('t.timeUp') + '</span>' : ctx.mmss(l.left)) + '</td><td class="n' + (l.violations ? ' badtxt' : '') + '">' + l.violations + '</td><td>' + ago(l.seen) + '</td><td><a class="btn" href="#/teacher/live/' + encodeURIComponent(a.id) + '">' + t('lv.watch') + '</a></td></tr>';
       }).join('') + '</table>' : '';
     };
     drawLive();
@@ -244,7 +244,7 @@
     const esc = ctx.esc, t = ctx.t, d = await BP.cabinet.load(ctx, id), students = await ctx.soft('listStudents', []);
     const s = students.find((x) => x.id === id) || {}, name = s.name || (d.attempts[0] && d.attempts[0].userName) || id;
     const D = await detail(ctx, d, id);
-    ctx.setPage('<main class="page wide"><p class="crumb"><a href="#/teacher">← ' + t('nav.students') + '</a></p><div class="phead"><div><h1>' + esc(name) + '</h1><p class="mute">' + esc(s.email || '') + (s.email ? ' · ' : '') + t('t.attemptsN', { n: d.attempts.length }) + '</p></div><div class="pact"><button type="button" data-act="compare">' + t('t.compareBtn') + '</button></div></div><p id="cmp-msg" class="err"></p>' + ctx.warnings() +
+    ctx.setPage('<main class="page wide"><p class="crumb"><a href="#/teacher">← ' + t('nav.students') + '</a></p><div class="phead"><div><h1>' + esc(name) + '</h1><p class="mute">' + esc(s.email || '') + (s.email ? ' · ' : '') + t('t.attemptsN', { n: d.attempts.length }) + '</p></div><div class="pact">' + (d.attempts.find((a) => a.status === 'active') ? '<a class="btn" href="#/teacher/live/' + encodeURIComponent(d.attempts.find((a) => a.status === 'active').id) + '">' + t('lv.watchLive') + '</a> ' : '') + '<button type="button" data-act="compare">' + t('t.compareBtn') + '</button></div></div><p id="cmp-msg" class="err"></p>' + ctx.warnings() +
       D.html +
       '<p class="io"><button type="button" class="link" data-act="csvAttempts">' + t('t.csvAttempts') + '</button><button type="button" class="link" data-act="csvItems">' + t('t.csvItems') + '</button></p></main>');
     D.bind();
