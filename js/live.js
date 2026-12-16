@@ -90,7 +90,7 @@
 
     function violations() {
       const v = A.violations || [];
-      $('#lv-viol').innerHTML = '<details class="more small"' + (v.length ? ' open' : '') + '><summary>' + t('lv.timeline', { n: v.length }) + '</summary>' + (v.length ? '<ul class="lvtl">' + v.slice().reverse().map((x) => '<li><span class="n">' + mmss(x.t / 1000) + '</span> ' + (x.at ? new Date(x.at).toLocaleTimeString(lang === 'ru' ? 'ru-RU' : 'en-GB') : '') + ' · ' + esc(x.type) + '</li>').join('') + '</ul>' : '<p class="note">' + t('rv.noEvents') + '</p>') + '</details>';
+      $('#lv-viol').innerHTML = '<details class="more small"' + (v.length ? ' open' : '') + '><summary>' + t('lv.timeline', { n: v.length }) + '</summary>' + (v.length ? '<ul class="lvtl">' + v.slice().reverse().map((x) => '<li><span class="n">' + mmss(x.t / 1000) + '</span> ' + (x.at ? new Date(x.at).toLocaleTimeString(lang === 'ru' ? 'ru-RU' : 'en-GB') : '') + ' · ' + esc(BP.vioName ? BP.vioName(x.type) : x.type) + '</li>').join('') + '</ul>' : '<p class="note">' + t('rv.noEvents') + '</p>') + '</details>';
     }
     let vSig = -1;
 

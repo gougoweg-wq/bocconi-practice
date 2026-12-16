@@ -48,12 +48,12 @@
     } else {
       // ----- prediction -----
       const prov = P.provisional ? '<p class="note">' + t('cab.provisional', { n: P.n }) + '</p>' : '';
-      h += '<section class="pred"><div><div class="label">' + t('cab.predicted') + '</div><div class="big" title="' + esc(tip) + '">' + num(P.score, 1) + ' <small>/ 50</small></div><div class="verd ' + (P.score >= P.threshold ? 'ok' : 'bad') + '">' + t(P.score >= P.threshold ? 'cab.above' : 'cab.below', { n: P.threshold, d: num(Math.abs(P.delta)) }) + '</div></div><div>' + scale50(ctx, P.score, P.threshold) + prov + '</div></section>';
+      h += '<section class="pred"><div><div class="label">' + t('cab.predicted') + '</div><div class="big" title="' + esc(tip) + '">' + num(P.score, 1) + ' <small>/ 50</small></div><div class="verd ' + (P.score >= P.threshold ? 'ok' : 'bad') + '">' + t(P.score >= P.threshold ? 'cab.above' : 'cab.below', { n: P.threshold, d: num(Math.abs(P.delta)) }) + '</div></div><div>' + scale50(ctx, P.score, P.threshold) + prov + '</div></section><p class="metric">' + t('cab.predictedSub') + ' ' + t('cab.thrSub') + '</p>';
 
       // ----- weak topics -----
       const weak = Object.values(M).sort((a, b) => a.value - b.value).slice(0, 3);
-      h += '<h2 class="sec">' + t('cab.weak') + '</h2><div class="weak">' + weak.map((m) =>
-        '<div class="wrow"><span class="wn">' + esc(tn(m.topic)) + '</span>' + bar100(m.value) + '<b class="wv" title="' + esc(masteryTip(ctx, m)) + '">' + f0(m.value) + '</b>' +
+      h += '<h2 class="sec">' + t('cab.weak') + '</h2><p class="metric">' + t('cab.weakSub') + '</p><div class="weak">' + weak.map((m) =>
+        '<div class="wrow"><span class="wn">' + esc(tn(m.topic)) + '</span>' + bar100(m.value) + '<b class="wv" title="' + esc(masteryTip(ctx, m)) + '">' + f0(m.value) + '%</b>' +
         (o.teacher ? '' : '<button type="button" data-act="train" data-topic="' + esc(m.topic) + '">' + t('cab.train') + '</button>') + '</div>').join('') + '</div>';
     }
 
@@ -62,11 +62,11 @@
 
     if (res.length) {
       // ----- details -----
-      let x = '<h3>' + t('cab.bySection') + '</h3><table class="t"><tr><th>' + t('rv.section') + '</th><th class="n">' + t('cab.answers') + '</th><th class="n">' + t('cab.pCorrect') + '</th><th class="n">' + t('q.wrong') + '</th><th class="n">' + t('q.blank') + '</th><th class="n" title="P(correct) − P(wrong) × penalty">' + t('cab.ppq') + '</th><th class="n">' + t('cab.quota') + '</th><th class="n">' + t('rv.points') + '</th></tr>' +
+      let x = '<h3>' + t('cab.bySection') + '</h3><p class="metric">' + t('cab.bySectionNote') + '</p><table class="t"><tr><th>' + t('rv.section') + '</th><th class="n">' + t('cab.answers') + '</th><th class="n">' + t('cab.pCorrect') + '</th><th class="n">' + t('cab.pWrong') + '</th><th class="n">' + t('cab.pBlank') + '</th><th class="n">' + t('cab.ppq') + '</th><th class="n">' + t('cab.quota') + '</th><th class="n">' + t('cab.contrib') + '</th></tr>' +
         P.bySection.map((s) => '<tr><td>' + secName(s.section) + '</td><td class="n">' + s.n + '</td><td class="n">' + pc(s.pc) + '</td><td class="n">' + pc(s.pw) + '</td><td class="n">' + pc(s.pb) + '</td><td class="n">' + num(s.ev, 2) + '</td><td class="n">' + s.quota + '</td><td class="n">' + num(s.points, 1) + '</td></tr>').join('') +
         '<tr class="tot"><td>' + t('cab.total') + '</td><td class="n">' + P.n + '</td><td></td><td></td><td></td><td></td><td class="n">50</td><td class="n" title="' + esc(tip) + '">' + num(P.score, 1) + '</td></tr></table>';
 
-      x += '<h3>' + t('cab.mastery') + ' <span class="tip" title="' + esc(t('tip.masteryAll')) + '">' + t('cab.formula') + '</span></h3>';
+      x += '<h3>' + t('cab.mastery') + ' <span class="tip" title="' + esc(t('tip.masteryAll')) + '">' + t('cab.formula') + '</span></h3><p class="metric">' + t('cab.masteryNote') + '</p>';
       const topics = Object.keys(BP.TOPICS).filter((k) => M[k]).sort((a, b) => ORDER.indexOf(BP.TOPICS[a].section) - ORDER.indexOf(BP.TOPICS[b].section) || (tn(a) < tn(b) ? -1 : 1));
       x += '<table class="t mt"><tr><th>' + t('rv.topic') + '</th><th class="n">' + t('cab.answers') + '</th><th>' + t('cab.mastery100') + '</th><th class="n">' + t('cab.value') + '</th><th title="' + esc(t('cab.trendTip')) + '">' + t('cab.trend') + '</th><th class="n">' + t('cab.secPerQ') + '</th></tr>';
       ORDER.forEach((s) => {
@@ -77,7 +77,7 @@
           const m = M[k], tr = T[k], tm = TM.byTopic[k];
           const trend = !tr || tr.dir === null ? '<span class="mute" title="' + esc(t('cab.trendNeed')) + '">–</span>'
             : '<span class="tr ' + tr.dir + '" title="' + esc(t('cab.trendDetail', { a: f0(tr.recent), na: tr.nRecent, b: f0(tr.before), nb: tr.nBefore })) + '">' + (tr.dir === 'up' ? '↑' : tr.dir === 'down' ? '↓' : '→') + ' ' + (tr.delta > 0 ? '+' : '') + f0(tr.delta) + '</span>';
-          x += '<tr><td>' + esc(tn(k)) + '</td><td class="n" title="' + esc(t('cab.cwb', { c: m.correct, w: m.wrong, b: m.blank })) + '">' + m.n + '</td><td title="' + esc(masteryTip(ctx, m)) + '">' + bar100(m.value) + '</td><td class="n" title="' + esc(masteryTip(ctx, m)) + '"><b>' + f0(m.value) + '</b></td><td>' + trend + '</td><td class="n">' + (tm ? f0(tm.avg) : '') + '</td></tr>';
+          x += '<tr><td>' + esc(tn(k)) + '</td><td class="n" title="' + esc(t('cab.cwb', { c: m.correct, w: m.wrong, b: m.blank })) + '">' + m.n + '</td><td title="' + esc(masteryTip(ctx, m)) + '">' + bar100(m.value) + '</td><td class="n" title="' + esc(masteryTip(ctx, m)) + '"><b>' + f0(m.value) + '%</b></td><td>' + trend + '</td><td class="n">' + (tm ? f0(tm.avg) : '') + '</td></tr>';
         });
       });
       x += '</table>';
@@ -93,13 +93,13 @@
           : '<p class="lead">' + t('cab.noSlow') + '</p>';
       }
 
-      x += '<h3>' + t('cab.mistakes') + '</h3>';
+      x += '<h3>' + t('cab.mistakes') + '</h3><p class="metric">' + t('cab.mistakesNote') + '</p>';
       if (!MK.length) x += '<p class="lead">' + t('cab.noMistakes') + '</p>';
       else {
         x += '<table class="t"><tr><th class="n">' + t('cab.times') + '</th><th class="n">' + t('cab.share') + '</th><th>' + t('cab.means') + '</th><th>' + t('cab.where') + '</th></tr>' + MK.map((m) => {
           const txt = BP.MISTAKES[m.tag] ? ctx.tx(BP.MISTAKES[m.tag], lang) : m.tag;
           const where = Object.entries(m.topics).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => esc(tn(k)) + ' (' + n + ')').join(', ');
-          return '<tr><td class="n">' + m.count + '</td><td class="n">' + pc(m.share) + '</td><td>' + esc(t('cab.youGet') + ' ' + txt) + '</td><td>' + where + '</td></tr>';
+          return '<tr><td class="n">' + m.count + '</td><td class="n">' + pc(m.share) + '</td><td>' + esc(t('cab.mistakeSent', { x: txt.replace(/[.\s]+$/, '') })) + '</td><td>' + where + '</td></tr>';
         }).join('') + '</table>';
       }
       h += '<details class="more"><summary>' + t('cab.details') + '</summary><div class="detbody">' + x + '</div></details>';

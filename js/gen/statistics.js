@@ -423,7 +423,7 @@
         ], [['The group sizes are in the INVERSE ratio of the distances from the overall mean: the group whose mean is closer to the overall mean is the bigger one. Check: (' + nA + '×' + mA + ' + ' + ans + '×' + mB + ') ÷ ' + (nA + ans) + ' = ' + M0 + '.', 'Размеры групп находятся в ОБРАТНОМ отношении к расстояниям до общей средней: группа, среднее которой ближе к общему, — большая. Проверка: (' + nA + '×' + mA + ' + ' + ans + '×' + mB + ') ÷ ' + (nA + ans) + ' = ' + M0 + '.']]);
       }
       return {
-        params: p, stem: T(stem), fig, choices: mk(r, ans, cands, int0, { step: 2, integer: true }),
+        params: p, stem: T(stem.charAt(0).toUpperCase() + stem.slice(1)), fig, choices: mk(r, ans, cands, int0, { step: 2, integer: true }),
         hint: T('Weight each group by its size: add up (size × mean) and divide by the total size.', 'Взвешивайте группы по размеру: сложите (размер × среднее) и поделите на общий размер.'),
         sol,
       };

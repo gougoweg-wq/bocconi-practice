@@ -64,7 +64,7 @@
       let got = 0;
       while (got < n) {
         let cands = pool.filter((t) => !used.has(t.id));
-        if (!cands.length) { used.clear(); cands = pool; }
+        if (!cands.length) { const prev = [...used].pop(); used.clear(); cands = pool.length > 1 ? pool.filter((t) => t.id !== prev) : pool; } // a new round never opens with the template just used
         const topic = chooseTopic([...new Set(cands.map((t) => t.topic))], counts);
         const tpl = r.pick(cands.filter((t) => t.topic === topic));
         used.add(tpl.id);

@@ -5,6 +5,8 @@
   const tx = (x, lang) => (x == null ? '' : typeof x === 'string' ? x : x[lang] || x.en || '');
   const LET = BP.LETTERS;
   const RU = (lang) => lang === 'ru';
+  /** "9 a.m.." -> "9 a.m.": an abbreviation dot followed by the sentence dot (a real ellipsis "..." stays) */
+  const dd = (x) => String(x).replace(/([^.])\.\.(?!\.)/g, '$1.');
   const T = (k, lang, v) => BP.t(k, v, lang);
 
   const figure = (f) => '<figure class="fig">' + (f.title ? '<figcaption>' + esc(f.title) + '</figcaption>' : '') + '<div class="figbody">' + (f.html || '') + '</div></figure>';
@@ -36,7 +38,7 @@
     if (a === null || a === undefined) return RU(lang) ? 'Вопрос оставлен без ответа.' : 'This question was left blank.';
     if (a === it.key) return RU(lang) ? 'Верно.' : 'Correct.';
     const ex = BP.explainOptions(it, lang)[a];
-    return (RU(lang) ? 'Ответ ' : 'Answer ') + LET[a] + (RU(lang) ? ': ' : ': ') + ex.line + '.';
+    return (RU(lang) ? 'Ответ ' : 'Answer ') + LET[a] + ': ' + ex.line.replace(/[.\s]+$/, '') + '.';
   }
 
 
@@ -84,16 +86,23 @@
     return h + '</div>';
   }
 
-  /** open: falsy = all closed, true / 1 = Short open, 2 = Short + Step by step, 3 = all three (teacher review of a wrong answer) */
-  function solution(it, lang, open) {
-    const s = it.sol || {}, ru = RU(lang);
-    const steps = (s.steps || []).map((t) => '<li>' + esc(tx(t, lang)) + '</li>').join('');
-    const detail = (s.detail || []).map((t) => '<p>' + esc(tx(t, lang)) + '</p>').join('');
-    const why = BP.explainOptions(it, lang).map((o) => '<li class="' + (o.ok ? 'ok' : 'no') + '"><b>' + o.L + '</b> ' + esc(o.text) + ' — ' + esc(o.line) + '</li>').join('');
+  /** open: falsy = all closed, true / 1 = Short open, 2 = Short + Step by step, 3 = all three (teacher review of a wrong answer).
+      tabs: one block with three tabs (student view) instead of three accordions; the active tab is «step by step» (open 1 = short). */
+  function solution(it, lang, open, tabs) {
+    const s = it.sol || {}, ru = RU(lang), L = (a, b) => (ru ? a : b);
+    const steps = (s.steps || []).map((t) => '<li>' + esc(dd(tx(t, lang))) + '</li>').join('');
+    const detail = (s.detail || []).map((t) => '<p>' + esc(dd(tx(t, lang))) + '</p>').join('');
+    const why = BP.explainOptions(it, lang).map((o) => '<li class="' + (o.ok ? 'ok' : 'no') + '"><b>' + o.L + '</b> ' + esc(o.text) + ' — ' + esc(dd(o.line)) + '</li>').join('');
+    const short = '<p>' + esc(dd(tx(s.short, lang))) + '</p>', long = detail + '<h5>' + L('Каждый вариант ответа', 'Every option') + '</h5><ul class="why">' + why + '</ul>';
+    if (tabs) {
+      const on = open === 1 ? 0 : 1, names = [L('Кратко', 'Short'), L('По шагам', 'Step by step'), L('Подробно', 'Detailed')], body = [short, '<ol>' + steps + '</ol>', long];
+      return '<div class="sols solt"><div class="soltabs" role="tablist">' + names.map((n, k) => '<button type="button" role="tab" class="soltab' + (k === on ? ' on' : '') + '" data-soltab="' + k + '" aria-selected="' + (k === on) + '">' + n + '</button>').join('') + '</div>' +
+        body.map((b, k) => '<div class="solpane" role="tabpanel" data-solpane="' + k + '"' + (k === on ? '' : ' hidden') + '>' + b + '</div>').join('') + '</div>';
+    }
     return '<div class="sols">' +
-      '<details' + (open ? ' open' : '') + '><summary>' + (ru ? 'Кратко' : 'Short') + '</summary><p>' + esc(tx(s.short, lang)) + '</p></details>' +
-      '<details' + (open >= 2 ? ' open' : '') + '><summary>' + (ru ? 'По шагам' : 'Step by step') + '</summary><ol>' + steps + '</ol></details>' +
-      '<details' + (open >= 3 ? ' open' : '') + '><summary>' + (ru ? 'Подробно' : 'Detailed') + '</summary>' + detail + '<h5>' + (ru ? 'Каждый вариант ответа' : 'Every option') + '</h5><ul class="why">' + why + '</ul></details></div>';
+      '<details' + (open ? ' open' : '') + '><summary>' + L('Кратко', 'Short') + '</summary>' + short + '</details>' +
+      '<details' + (open >= 2 ? ' open' : '') + '><summary>' + L('По шагам', 'Step by step') + '</summary><ol>' + steps + '</ol></details>' +
+      '<details' + (open >= 3 ? ' open' : '') + '><summary>' + L('Подробно', 'Detailed') + '</summary>' + long + '</details></div>';
   }
 
   /** One question. st: {sel, reveal, flagged, hint, review, note, time, secAvg, openSol, focus}; o: {n, lang, showFig, showPassage, meta, flagBtn, hintBtn} */
@@ -114,7 +123,7 @@
     }
     if (st.reveal && !st.review) {
       const ok = st.sel === it.key;
-      h += '<div class="verdict ' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? (ru ? 'Верно' : 'Correct') : (ru ? 'Неверно' : 'Incorrect')) + '.</b> ' + (ok ? '' : esc(diagnosis(it, st.sel, lang)) + ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.') + '</div>' + solution(it, lang, true);
+      h += '<div class="verdict ' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? (ru ? 'Верно' : 'Correct') : (ru ? 'Неверно' : 'Incorrect')) + '.</b> ' + (ok ? '' : esc(diagnosis(it, st.sel, lang)) + ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.') + '</div>' + solution(it, lang, 2, true);
     }
     if (st.review) {
       const a = st.sel, kind = a == null ? 'blank' : a === it.key ? 'ok' : 'bad';
@@ -122,7 +131,7 @@
         (st.time ? ' · ' + Math.round(st.time) + ' ' + T('u.s', lang) + (st.secAvg ? ' (' + T('rv.secAvg', lang, { n: Math.round(st.secAvg) }) + ')' : '') : '') + (st.hint ? ' · ' + T('rv.hintUsed', lang) : '') + '<br>' + esc(diagnosis(it, a, lang)) + (kind !== 'ok' ? ' ' + (ru ? 'Правильный ответ' : 'Correct answer') + ': ' + LET[it.key] + '.' : '') + '</div>';
       if (st.note) h += '<p class="note"><b>' + (st.byTeacher ? (ru ? 'Заметка ученика' : 'Student note') : (ru ? 'Ваша заметка' : 'Your note')) + '.</b> ' + esc(st.note) + '</p>';
       if (st.analytics) h += st.analytics;
-      h += solution(it, lang, st.openSol || false);
+      h += st.byTeacher ? solution(it, lang, st.openSol || false) : solution(it, lang, 2, true);
     }
     return h + '</article>';
   }

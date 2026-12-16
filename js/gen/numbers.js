@@ -527,7 +527,7 @@
           [['Scale to a common middle term: A:B:C = ' + a * p + ':' + b * p + ':' + b * q + '.', 'Приведём к общему среднему члену: A:B:C = ' + a * p + ':' + b * p + ':' + b * q + '.'], ['One part of A corresponds to ' + X + ' ÷ ' + a * p + ' = ' + fmt.num(X / (a * p), 4) + ' units.', 'Одна часть A соответствует ' + X + ' ÷ ' + a * p + ' = ' + fmt.num(X / (a * p), 4) + ' ед.'], ['C has ' + b * q + ' parts: ' + b * q + ' × ' + fmt.num(X / (a * p), 4) + ' = ' + C + '.', 'У C ' + b * q + ' частей: ' + b * q + ' × ' + fmt.num(X / (a * p), 4) + ' = ' + C + '.']],
           [['A and C are not neighbours in the two given ratios, so the middle quantity B has to be used as a bridge with equal values in both ratios.', 'A и C не соседи в двух заданных отношениях, поэтому средняя величина B служит «мостом» и должна иметь одинаковое значение в обоих отношениях.'], ['Using only ' + a + ':' + b + ' would give B = ' + fmt.num((X * b) / a, 2) + ', not C.', 'Использование одного лишь ' + a + ':' + b + ' даст B = ' + fmt.num((X * b) / a, 2) + ', а не C.']]);
       }
-      return { params, stem: T(stem), choices, hint, sol };
+      return { params, stem: T(stem.charAt(0).toUpperCase() + stem.slice(1)), choices, hint, sol };
     },
     check: (p) => {
       const { a, b, p: pp, q } = p;

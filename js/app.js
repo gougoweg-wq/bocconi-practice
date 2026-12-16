@@ -32,12 +32,12 @@
   const topicName = (k) => (BP.TOPICS[k] ? tx(BP.TOPICS[k].name, lang()) : k);
   const modeName = (id) => t('mode.' + id);
   /** "Short test, 15 questions" / "Topic practice: Algebra" for a spec */
-  const specName = (spec) => modeName(spec.mode) + (spec.topic ? ': ' + topicName(spec.topic) : '');
+  const specName = (spec) => modeName(spec.mode) + (spec.topics && spec.topics.length > 1 ? ': ' + spec.topics.map(topicName).join(', ') : spec.topic ? ': ' + topicName(spec.topic) : '');
   const MODES_API = MODES; // ctx.MODES keeps the list of valid modes
 
   function bar(min) {
     const tch = isTeacher(), h = location.hash || '#/', on = (p) => (h.indexOf(p) === 0 ? ' class="on"' : '');
-    const tests = '<a href="#/"' + (h === '#/' || h === '' || h.indexOf('#/exam') === 0 || h.indexOf('#/review') === 0 ? ' class="on"' : '') + '>' + t('nav.tests') + '</a>';
+    const tests = '<a href="#/"' + (h === '#/' || h === '' || h.indexOf('#/exam') === 0 || h.indexOf('#/review') === 0 ? ' class="on"' : '') + '>' + t(tch ? 'nav.takeTest' : 'nav.tests') + '</a>';
     const nav = !curUser || min ? '' : (tch ? '<a href="#/teacher"' + (h.indexOf('#/teacher') === 0 ? ' class="on"' : '') + '>' + t('nav.students') + '</a>' + tests
       : tests + '<a href="#/me"' + on('#/me') + '>' + t('nav.progress') + '</a>');
     const who = !curUser || min ? '' : (curUser.name || curUser.email ? '<span class="who">' + esc(curUser.name || curUser.email) + '</span>' : '') +
@@ -47,7 +47,7 @@
   }
   const langSeg = () => '<span class="seg" role="group" aria-label="Language">' + ['ru', 'en'].map((l) => '<button type="button" data-lang="' + l + '" class="' + (l === lang() ? 'on' : '') + '">' + l.toUpperCase() + '</button>').join('') + '</span>';
   function footer(wide) {
-    if (!curUser || store.kind !== 'local') return '';
+    if (!curUser || store.kind !== 'local' || !isTeacher()) return ''; // import / export / offline tools are for the teacher
     return '<footer class="foot' + (wide ? ' wide' : '') + '"><span>' + t('foot.offline') + '</span><button type="button" class="link" data-act="export">' + t('foot.export') + '</button>' +
       '<label class="link">' + t('foot.import') + '<input id="imp" type="file" accept="application/json" hidden></label>' +
       (BP.setOffline ? '<button type="button" class="link" data-act="online">' + t('foot.online') + '</button>' : '') + '</footer>';
@@ -79,12 +79,12 @@
   function $(s) { return document.querySelector(s); }
 
   // ---------------- routing ----------------
-  const topicOptions = () => BP.ASSEMBLE.SECTION_ORDER.map((sec) => {
+  const topicOptions = (mastery) => BP.ASSEMBLE.SECTION_ORDER.map((sec) => {
     const topics = Object.keys(BP.TOPICS).filter((k) => BP.TOPICS[k].section === sec).map((k) => {
       const tp = Object.values(BP.templates).filter((x) => x.topic === k);
-      return tp.length ? '<option value="' + k + '">' + esc(topicName(k)) + (tp.every((x) => x.practiceOnly) ? ' (' + t('home.practiceOnly') + ')' : '') + '</option>' : '';
+      return tp.length ? '<option value="' + k + '">' + esc(topicName(k)) + (tp.every((x) => x.practiceOnly) ? ' (' + t('home.practiceOnly') + ')' : '') + (mastery && mastery[k] !== undefined ? ' · ' + t('home.masteryOpt', { p: mastery[k] }) : '') + '</option>' : '';
     }).join('');
-    return topics ? '<optgroup label="' + esc(tx(BP.SECTIONS[sec], lang())) + '">' + topics + '</optgroup>' : '';
+    return topics ? '<optgroup label="' + esc(t('home.sec.' + sec)) + '">' + topics + '</optgroup>' : '';
   }).join('');
   const ctx = {
     esc, tx, store, t, num, bar, setPage, msgPage, fail, fmtDate, fmtDay, mmss, MODES: MODES_API, modeName, specName, topicName, topicOptions, itemsOf, call, soft, warnings, download,
@@ -127,6 +127,8 @@
       if (location.hash === dest || (dest === '#/' && !location.hash)) route(); else location.hash = dest;
       return;
     }
+    const tb = e.target.closest('[data-soltab]');
+    if (tb) { const box = tb.closest('.solt'); box.querySelectorAll('[data-soltab]').forEach((x) => { const on = x === tb; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); box.querySelectorAll('[data-solpane]').forEach((x) => { x.hidden = x.dataset.solpane !== tb.dataset.soltab; }); return; }
     const l = e.target.closest('[data-lang]');
     if (l) {
       I.setLang(l.dataset.lang);
@@ -203,22 +205,26 @@
     const lastLine = unfinished
       ? '<p class="last">' + t('home.unfinished') + ': ' + esc(specName(unfinished.spec)) + ' · <a href="#/exam?' + esc(unfinished.key) + '">' + t('home.resume') + '</a></p>'
       : last ? '<p class="last">' + t('home.last') + ': <b>' + num(last.score.raw) + ' / ' + last.score.total + '</b> · ' + I.ago(last.finishedAt || last.startedAt) + ' · <a href="#/review/' + esc(last.id) + '">' + t('home.review') + '</a></p>' : '';
+    const mastery = masteryOf(results);
+    const nbList = nbDue.length ? nbDue : nbAll; // nothing due: still let the student practise the whole notebook now
+    const nbBtn = nbDue.length ? '<button type="button" class="pri" data-act="start" data-mode="notebook">' + t('c.start') + '</button>'
+      : nbAll.length ? '<button type="button" class="pri" data-act="start" data-mode="notebook">' + t('home.nbNow') + '</button>'
+      : '<button type="button" data-act="start" data-mode="short15">' + t('home.nbEmptyGo') + '</button>';
 
     setPage('<main class="page home">' + warnings() + hero + lastLine +
+      '<section class="panel formats"><h2>' + t('home.formats') + '</h2><p class="mute">' + t('home.formatsSub') + '</p>' + (asg ? modeRow('official', factsOf('official')) : '') + modeRow('short25', t('x.minutes', { n: BP.ASSEMBLE.MODES.short25.timeMin })) + modeRow('short15', t('x.minutes', { n: BP.ASSEMBLE.MODES.short15.timeMin })) + modeRow('adaptive', t('facts.untimed', { n: 25 })) + '</section>' +
       '<div class="duo"><section class="panel"><h2>' + t('home.topicTitle') + '</h2><p class="mute">' + t('home.topicSub') + '</p>' +
       '<button type="button" data-act="togglePick" id="pickbtn" aria-expanded="false">' + t('home.pickTopic') + '</button>' +
-      '<div id="pick" hidden><label class="fl">' + t('home.topic') + '<select id="topic">' + topicOptions() + '</select></label><details class="cfgd"><summary>' + t('home.settings') + '</summary><div class="cfg"><label>' + t('home.difficulty') + ' <select id="diff"><option value="">' + t('home.mixed') + '</option><option value="1">' + t('home.d1') + '</option><option value="2">' + t('home.d2') + '</option><option value="3">' + t('home.d3') + '</option></select></label><label>' + t('home.count') + ' <select id="n"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div></details>' +
+      '<div id="pick" hidden><label class="fl">' + t('home.topic') + '<select id="topic">' + topicOptions(mastery) + '</select></label><details class="cfgd"><summary>' + t('home.settings') + '</summary><div class="cfg"><label>' + t('home.difficulty') + ' <select id="diff"><option value="">' + t('home.mixed') + '</option><option value="1">' + t('home.d1') + '</option><option value="2">' + t('home.d2') + '</option><option value="3">' + t('home.d3') + '</option></select></label><label>' + t('home.count') + ' <select id="n"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div></details>' +
       '<button type="button" class="pri" data-act="start" data-mode="topic">' + t('c.start') + '</button></div></section>' +
-      '<section class="panel"><h2>' + t('home.nbTitle') + ' (' + nbDue.length + ')</h2><p class="mute">' + (nbDue.length ? t('home.nbSub') : nbAll.length ? t('home.nbNext', { d: fmtDay(nextDue) }) : t('home.nbEmpty')) + '</p>' +
-      '<button type="button"' + (nbDue.length ? ' class="pri"' : ' disabled') + ' data-act="start" data-mode="notebook">' + t('c.start') + '</button></section></div>' +
-      '<details class="more"><summary>' + t('home.more') + '</summary>' + (asg ? modeRow('official', factsOf('official')) : '') + modeRow('short25', factsOf('short25')) + modeRow('short15', factsOf('short15')) + modeRow('adaptive', t('facts.untimed', { n: 25 })) + '</details></main>');
+      '<section class="panel"><h2>' + t('home.nbTitle') + '</h2><p class="mute">' + (nbDue.length ? t('home.nbSub', { n: nbDue.length }) : nbAll.length ? t('home.nbNext', { d: fmtDay(nextDue) }) : t('home.nbEmpty')) + '</p>' + nbBtn + '</section></div></main>');
 
     actions.togglePick = () => { const p = $('#pick'), open = p.hidden; p.hidden = !open; $('#pickbtn').setAttribute('aria-expanded', open); if (open) $('#topic').focus(); };
     actions.start = (b) => {
       const mode = b.dataset.mode, spec = { mode, seed: BP.newSeed() };
       if (mode === 'topic') { spec.topic = $('#topic').value; spec.n = +$('#n').value; if ($('#diff').value) spec.diff = +$('#diff').value; }
       if (mode === 'adaptive') spec.mastery = masteryOf(results);
-      if (mode === 'notebook') spec.entries = nbDue.slice(0, 10).map((e) => ({ templateId: e.templateId, diff: e.diff }));
+      if (mode === 'notebook') spec.entries = nbList.slice(0, 10).map((e) => ({ templateId: e.templateId, diff: e.diff }));
       location.hash = '#/exam?' + BP.encodeSpec(spec);
     };
   }
@@ -467,27 +473,27 @@
     const kindOf = (i) => (A.answers[i] === undefined ? 'blank' : A.answers[i] === items[i].key ? 'ok' : 'bad');
     const fixed = !!BP.ASSEMBLE.MODES[A.spec.mode], thr = 17 * total / 50;
     const used = ((A.finishedAt || A.startedAt) - A.startedAt) / 1000;
-    let filter = 'all';
     const counts = { all: total, bad: 0, blank: 0, flag: 0 };
     items.forEach((_, i) => { const k = kindOf(i); if (k !== 'ok') counts[k]++; if (A.flags[i]) counts.flag++; });
+    let filter = !isTeacher() && counts.bad ? 'bad' : 'all'; // a student lands on the mistakes
 
     const nOf = (b) => b.correct + b.wrong + b.blank;
     const secRows = BP.ASSEMBLE.SECTION_ORDER.filter((s) => sc.bySection[s]).map((s) => { const b = sc.bySection[s], n = nOf(b), acc = n ? Math.round(100 * b.correct / n) : 0;
       return '<div class="srow"><span class="sn">' + esc(tx(BP.SECTIONS[s], lang())) + '</span><span class="sbar"><i style="width:' + acc + '%"></i></span><span class="sv"><b>' + b.correct + '</b> / ' + n + '</span></div>'; }).join('');
     const topRows = Object.keys(sc.byTopic).sort((a, b) => BP.ASSEMBLE.SECTION_ORDER.indexOf(BP.TOPICS[a].section) - BP.ASSEMBLE.SECTION_ORDER.indexOf(BP.TOPICS[b].section) || (topicName(a) < topicName(b) ? -1 : 1)).map((k) => {
       const b = sc.byTopic[k], n = nOf(b), acc = n ? Math.round(100 * b.correct / n) : 0;
-      return '<tr><td>' + esc(topicName(k)) + '</td><td class="n">' + b.correct + ' / ' + n + '</td><td class="n">' + b.wrong + '</td><td class="n">' + b.blank + '</td><td class="n">' + num(b.raw) + '</td><td><span class="acc" style="width:' + acc * 0.6 + 'px"></span>' + acc + '%</td></tr>'; }).join('');
+      return '<tr><td>' + esc(topicName(k)) + '</td><td class="n">' + b.correct + ' / ' + n + '</td><td class="n">' + b.wrong + '</td><td class="n">' + b.blank + '</td>' + (fixed ? '<td class="n">' + num(b.raw) + '</td>' : '') + '<td><span class="acc" style="width:' + acc * 0.6 + 'px"></span>' + acc + '%</td></tr>'; }).join('');
     const diff = Math.abs(sc.raw - thr);
     const verdict = fixed ? '<div class="verd ' + (sc.raw >= thr ? 'ok' : 'bad') + '">' + t(sc.raw >= thr ? 'rv.above' : 'rv.below', { thr: num(thr), total, d: num(diff) }) + '</div>'
-      : '<div class="verd">' + t('rv.accuracy', { p: Math.round(100 * sc.correct / total) }) + '</div>';
+      : '<div class="verd">' + t('rv.acc2', { p: Math.round(100 * sc.correct / total) }) + '</div>';
     const tch = isTeacher(), hintsN = Object.keys(A.hints || {}).filter((k) => A.hints[k]).length, notesN = Object.keys(A.notes || {}).filter((k) => A.notes[k]).length;
     const secSum = {}; items.forEach((it, i) => { if (A.times[i] > 0) { const x = secSum[it.section] || (secSum[it.section] = { s: 0, n: 0 }); x.s += A.times[i]; x.n++; } });
     const tms = Object.values(A.times || {}).filter((x) => x > 0), avgT = tms.length ? tms.reduce((x, y) => x + y, 0) / tms.length : 0, expT = BP.ui.expectedSec(A, total), endT = ((A.finishedAt || A.updatedAt || A.startedAt) - A.startedAt) / 1000;
     const secAvg = (it) => (secSum[it.section] ? secSum[it.section].s / secSum[it.section].n : 0);
     const viol = !(A.violations && A.violations.length) ? (tch ? '<p class="note">' + t('rv.noEvents') + '</p>' : '')
       : tch ? '<h3 class="sec">' + t('rv.events', { n: A.violations.length }) + '</h3><table class="t narrow"><tr><th class="n">#</th><th class="n">' + t('rv.sinceStart') + '</th><th>' + t('rv.clock') + '</th><th>' + t('rv.event') + '</th></tr>' +
-        A.violations.map((v, k) => '<tr><td class="n">' + (k + 1) + '</td><td class="n">' + mmss(v.t / 1000) + '</td><td>' + (v.at ? new Date(v.at).toLocaleTimeString(lang() === 'ru' ? 'ru-RU' : 'en-GB') : '') + '</td><td>' + esc(v.type) + '</td></tr>').join('') + '</table>'
-      : '<details class="more small"><summary>' + t('rv.events', { n: A.violations.length }) + '</summary><p class="viol">' + A.violations.map((v) => mmss(v.t / 1000) + ' — ' + esc(v.type)).join('<br>') + '</p></details>';
+        A.violations.map((v, k) => '<tr><td class="n">' + (k + 1) + '</td><td class="n">' + mmss(v.t / 1000) + '</td><td>' + (v.at ? new Date(v.at).toLocaleTimeString(lang() === 'ru' ? 'ru-RU' : 'en-GB') : '') + '</td><td>' + esc(BP.vioName ? BP.vioName(v.type) : v.type) + '</td></tr>').join('') + '</table>'
+      : '<details class="more small"><summary>' + t('rv.events', { n: A.violations.length }) + '</summary><p class="viol">' + A.violations.map((v) => mmss(v.t / 1000) + ' — ' + esc(BP.vioName ? BP.vioName(v.type) : v.type)).join('<br>') + '</p></details>';
     const scr = tch ? BP.stats.screenTimes(A) : null;
     const teachBox = !tch ? '' : '<p class="mute">' + t('rv.teachLine', { h: hintsN, f: counts.flag, n: notesN }) + '</p>' + viol +
       (scr ? '<h3 class="sec">' + t('rv.screens') + '</h3><table class="t narrow"><tr><th>' + t('rv.screen') + '</th><th>' + t('rv.questionsCol') + '</th><th class="n">' + t('cab.timeCol') + '</th></tr>' + scr.map((x) => '<tr><td>' + x.screen + '</td><td>' + x.from + '–' + x.to + '</td><td class="n">' + mmss(x.sec) + '</td></tr>').join('') + '</table>' : '');
@@ -503,12 +509,17 @@
     }
     setPage('<main class="page"><p class="crumb"><a href="' + back + '">← ' + (isTeacher() && !mine ? t('nav.students') : t('nav.tests')) + '</a></p><h1>' + esc(specName(A.spec)) + '</h1><p class="lead">' + esc(A.userName) + ' · ' + fmtDate(A.startedAt) + (A.auto ? ' · ' + t('rv.auto') : '') +
       (mine ? ' · <a href="#/exam?' + esc(A.key) + '">' + t('rv.retake') + '</a>' : '') + '</p>' +
-      '<section class="sum"><div class="big">' + num(sc.raw) + ' <small>/ ' + total + '</small></div><div>' + verdict + '<p class="mute">' + t('rv.counts', { c: sc.correct, w: sc.wrong, b: sc.blank, time: mmss(used) }) + '</p></div></section>' +
+      '<section class="sum"><div class="big">' + (fixed ? num(sc.raw) + ' <small>/ ' + total + '</small>' : sc.correct + ' <small>' + t('rv.ofCorrect', { n: total }) + '</small>') + '</div><div>' + verdict + '<p class="mute">' + t('rv.counts', { c: sc.correct, w: sc.wrong, b: sc.blank, time: mmss(used) }) + '</p></div></section>' +
       '<div class="secs">' + secRows + '</div>' +
+      (mine && counts.bad + counts.blank ? '<p class="retry"><button type="button" class="pri big" data-act="repeatMistakes">' + t('rv.repeat') + '</button> <span class="mute">' + t('rv.repeatSub') + '</span></p>' : '') +
       '<div class="pdfbar"><button type="button" class="pri" data-act="pdfFb">' + t('rv.pdf') + '</button><button type="button" data-act="pdfTest">' + t('rv.print') + '</button><span id="pdfmsg" role="status"></span></div>' + (tch ? teachBox : viol) +
-      '<details class="more"' + (tch ? ' open' : '') + '><summary>' + t('rv.byTopic') + '</summary><table class="t"><tr><th>' + t('rv.topic') + '</th><th class="n">' + t('rv.correctOf') + '</th><th class="n">' + t('q.wrong') + '</th><th class="n">' + t('q.blank') + '</th><th class="n">' + t('rv.points') + '</th><th>' + t('rv.accuracyCol') + '</th></tr>' + topRows + '</table></details>' +
+      '<details class="more"' + (tch ? ' open' : '') + '><summary>' + t('rv.byTopic') + '</summary><table class="t"><tr><th>' + t('rv.topic') + '</th><th class="n">' + t('rv.correctOf') + '</th><th class="n">' + t('q.wrong') + '</th><th class="n">' + t('q.blank') + '</th>' + (fixed ? '<th class="n">' + t('rv.points') + '</th>' : '') + '<th>' + t('rv.accuracyCol') + '</th></tr>' + topRows + '</table></details>' +
       '<h2 class="sec">' + t('rv.questions') + '</h2><div id="qs"></div></main>');
     actions.filter = (b) => { filter = b.dataset.f; draw(); };
+    actions.repeatMistakes = () => { // same templates and difficulty, new seeds
+      const entries = items.map((it, i) => [it, i]).filter(([, i]) => kindOf(i) !== 'ok').slice(0, 15).map(([it]) => ({ templateId: it.tpl, diff: it.diff }));
+      location.hash = '#/exam?' + BP.encodeSpec({ mode: 'notebook', seed: BP.newSeed(), entries });
+    };
     const pdf = async (job) => {
       const msg = $('#pdfmsg'), btns = document.querySelectorAll('.pdfbar button');
       if (!BP.pdf) { msg.className = 'err'; msg.textContent = t('pdf.missing'); return; }

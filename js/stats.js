@@ -212,6 +212,23 @@
     };
   }
 
+  /** Comparable-attempt key: the same mode and size (official, short25, short15; topic practice also by topics and question count). */
+  function modeKey(a) {
+    const sp = (a && a.spec) || {}, n = (a && a.refs && a.refs.length) || sp.n || (a && a.score && a.score.total) || 0;
+    if (sp.mode === 'topic') return 'topic|' + (sp.topics && sp.topics.length ? sp.topics.slice().sort().join(',') : sp.topic || '') + '|' + n;
+    if (sp.mode === 'adaptive') return 'adaptive|' + n;
+    return sp.mode || '?';
+  }
+  /** Trend per comparable group of finished attempts (only attempts of one mode and size are ever compared), biggest group first:
+      [{key, mode, spec, count, first, last (raw score of the first / latest attempt), delta (null with one attempt), total}] */
+  function modeTrend(attempts) {
+    const fin = (attempts || []).filter((a) => a.status === 'finished' && a.score && a.score.total).sort((a, b) => a.startedAt - b.startedAt), g = groupBy(fin, modeKey);
+    return Object.keys(g).map((k) => {
+      const a = g[k], f = a[0], l = a[a.length - 1];
+      return { key: k, mode: f.spec && f.spec.mode, spec: l.spec, count: a.length, first: f.score.raw, last: l.score.raw, delta: a.length > 1 ? l.score.raw - f.score.raw : null, total: l.score.total };
+    }).sort((x, y) => y.count - x.count);
+  }
+
   /** Live-panel numbers for an attempt in progress. */
   function live(a, now) {
     now = now || Date.now();
@@ -236,5 +253,5 @@
     return [cols.map(csvCell).join(',')].concat(rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))).join('\r\n') + '\r\n';
   }
 
-  BP.stats = { weakAreas, sectionStats, diffStats, errorList, filterErrors, slowQuestions, screenTimes, notebookStats, summary, typeOf, DIFF_W, HALF_LIFE, K, THRESHOLD, PRIOR, tsOf, tagOf, secOf, isBlank, isRight, isWrong, mastery, trend, timing, mistakes, predict, compare, live, csv, csvCell };
+  BP.stats = { weakAreas, sectionStats, diffStats, errorList, filterErrors, slowQuestions, screenTimes, notebookStats, summary, modeKey, modeTrend, typeOf, DIFF_W, HALF_LIFE, K, THRESHOLD, PRIOR, tsOf, tagOf, secOf, isBlank, isRight, isWrong, mastery, trend, timing, mistakes, predict, compare, live, csv, csvCell };
 })(typeof window !== 'undefined' ? (window.BP = window.BP || {}) : (globalThis.BP = globalThis.BP || {}));
