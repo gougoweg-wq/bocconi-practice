@@ -22,7 +22,7 @@
       score: sc ? sc.raw : null, correct: sc ? sc.correct : null, wrong: sc ? sc.wrong : null, blank: sc ? sc.blank : null,
       by_section: sc ? sc.bySection || null : null, by_topic: sc ? sc.byTopic || null : null,
       user_name: a.userName || null, refs: a.refs || null, notes: a.notes || {}, hints: a.hints || {},
-      extra: { key: a.key, meta: m, pos: a.pos, auto: !!a.auto, nbIds: a.nbIds || null, log: a.log || null, total: sc ? sc.total : null },
+      extra: { key: a.key, meta: m, pos: a.pos, auto: !!a.auto, nbIds: a.nbIds || null, log: a.log || null, checked: a.checked || null, total: sc ? sc.total : null },
     };
   }
   function rowToAttempt(r) {
@@ -35,6 +35,7 @@
     };
     if (x.nbIds) a.nbIds = x.nbIds;
     if (x.log) a.log = x.log;
+    if (x.checked) a.checked = x.checked;
     return a;
   }
   const resultToRow = (r, attemptId, userId) => ({

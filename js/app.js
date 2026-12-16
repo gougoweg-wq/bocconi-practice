@@ -282,6 +282,7 @@
     const meta = A.meta, timed = !!meta.timeMin, instant = !!meta.instant, free = !!meta.backNav, per = free ? 1 : (meta.perScreen || 1); // one question per screen, except the official format
     const deadline = timed ? A.startedAt + meta.timeMin * MIN : null;
     const hints = A.hints || (A.hints = {});
+    const checked = A.checked || (A.checked = {}); // practice: an answer is final only after «Проверить»
     // compact per-question behaviour log for the teacher: log[i] = [[sec since start, code, value?], ...] (codes in js/render.js), at most 60 events per question
     const log = A.log || (A.log = {}); let away = false;
     const rec = (i, code, v) => { const a = log[i] || (log[i] = []), e = [Math.round((Date.now() - A.startedAt) / 1000), code]; if (v !== undefined) e.push(v); a.push(e); if (a.length > 60) a.shift(); };
@@ -298,7 +299,7 @@
 
     const idxs = () => { const a = []; for (let i = pos; i < Math.min(items.length, pos + per); i++) a.push(i); return a; };
     const answered = (i) => A.answers[i] !== undefined;
-    const stOf = (i) => ({ sel: answered(i) ? A.answers[i] : null, reveal: instant && answered(i), flagged: !!A.flags[i], hint: !!hints[i], focus: per > 1 && i === focus });
+    const stOf = (i) => ({ sel: answered(i) ? A.answers[i] : null, reveal: instant && answered(i) && !!checked[i], flagged: !!A.flags[i], hint: !!hints[i], focus: per > 1 && i === focus });
     const quiet = (p) => { if (p && p.catch) p.catch((e) => console.warn('save failed', e)); return p; };
     // live progress for the teacher: debounced save on every change (now === true: save at once; a number: that debounce)
     const persist = (now) => {
@@ -328,7 +329,8 @@
       const sc = Array.from(main.querySelectorAll('.runctx')).map((e) => e.scrollTop), y = window.scrollY;
       const last = pos + per >= items.length, ix = idxs();
       const nav = '<div class="xnav">' + (free ? '<button type="button" data-act="prev"' + (pos === 0 ? ' disabled' : '') + '>' + t('x.back') + '</button>' : '') + '<span class="sp"></span>' +
-        '<button type="button" class="pri big" data-act="next">' + (last ? t('x.finish') : t('x.next')) + '</button></div>';
+        (instant ? idxs().filter((i) => answered(i) && !checked[i]).map((i) => '<button type="button" class="pri big" data-act="check" data-i="' + i + '">' + t('x.check') + '</button>').join('') : '') +
+        '<button type="button" class="' + (instant && idxs().some((i) => answered(i) && !checked[i]) ? '' : 'pri ') + 'big" data-act="next">' + (last ? t('x.finish') : t('x.next')) + '</button></div>';
       main.innerHTML = BP.ui.screen(items, ix, stOf, { lang: lang(), meta: instant, flagBtn: free, hintBtn: instant }) + nav;
       main.classList.toggle('wide', !!main.querySelector('.withpass'));
       main.querySelectorAll('.runctx').forEach((e, k) => { e.scrollTop = sc[k] || 0; });
@@ -344,9 +346,9 @@
     function go(p, i) { const moved = p !== pos; if (moved) idxs().forEach((q) => rec(q, 'l')); pos = p; focus = i === undefined ? p : i; A.pos = pos; if (moved) idxs().forEach((q) => rec(q, 'o')); persist(); draw(); if (i === undefined) window.scrollTo(0, 0); else { const e = $('#q' + i); if (e) e.scrollIntoView({ block: 'center' }); } }
 
     function pick(i, k) {
-      if (instant && answered(i)) return;
+      if (instant && checked[i]) return;
       const was = A.answers[i];
-      if (was === k && !instant) { delete A.answers[i]; rec(i, 'x'); } else { A.answers[i] = k; rec(i, was === undefined ? 'p' : 'c', k); }
+      if (was === k) { delete A.answers[i]; rec(i, 'x'); } else { A.answers[i] = k; rec(i, was === undefined ? 'p' : 'c', k); }
       focus = i; persist(); drawMain(); drawGrid(); syncNotes();
     }
     const unanswered = (ix) => ix.filter((i) => !answered(i)).length;
@@ -361,6 +363,7 @@
     actions.pick = (b) => pick(+b.dataset.i, +b.dataset.k);
     actions.flag = (b) => { const i = +b.dataset.i; if (A.flags[i]) delete A.flags[i]; else A.flags[i] = true; rec(i, A.flags[i] ? 'f' : 'u'); persist(); draw(); };
     actions.hint = (b) => { if (!hints[+b.dataset.i]) rec(+b.dataset.i, 'h'); hints[+b.dataset.i] = true; persist(); drawMain(); };
+    actions.check = (b) => { const i = +b.dataset.i; if (!answered(i) || checked[i]) return; checked[i] = true; rec(i, 'k'); persist(); drawMain(); drawGrid(); };
     actions.next = next;
     actions.prev = () => { if (pos > 0) go(pos - per); };
     actions.grid = (b) => { if (free) { const i = +b.dataset.i; drawer = null; go(i - (i % per), i); } };
